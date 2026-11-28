@@ -1,0 +1,474 @@
+#include "RigPage.h"
+
+#include "Platform.h"
+
+namespace swtd::mididoc
+{
+    using namespace swtd::colours;
+
+    // =====================================================================================
+    // DeviceTile
+    // =====================================================================================
+
+    DeviceTile::DeviceTile (AppCore& c, const juce::String& name) : portName (name), core (c)
+    {
+        role.addItemList ({ "Synth", "Sampler", "Drum machine", "Sequencer", "Effect", "Other" }, 1);
+        role.onChange = [this] { core.session.device (portName).role = role.getText(); core.sessionChanged (false); };
+        addAndMakeVisible (role);
+
+        channel.setTooltip ("MIDI channel this device listens on (used for program changes)");
+        channel.onChange = [this] (int v)
+        {
+            core.session.device (portName).channel = v;
+            if (auto* pc = programEntry (false)) pc->channel = v;
+            core.sessionChanged (false);
+        };
+
+        program.textFromValue = [] (int v) { return v == 0 ? juce::String::fromUTF8 ("—") : juce::String (v); };
+        program.setTooltip ("Program sent to this device when the current song starts (— = none)");
+        program.onChange = [this] (int v)
+        {
+            auto& song = core.session.song();
+            if (v == 0)
+            {
+                song.programs.erase (std::remove_if (song.programs.begin(), song.programs.end(),
+                                     [this] (const ProgramChange& p) { return p.portName == portName; }), song.programs.end());
+            }
+            else
+            {
+                auto* pc = programEntry (true);
+                pc->program = v - 1;
+                if (auto idx = core.engine.findPortByName (portName, false); idx >= 0)
+                    core.engine.sendTo (idx, juce::MidiMessage::programChange (pc->channel, pc->program));   // hear it right away
+            }
+            core.sessionChanged (false);
+        };
+
+        offset.textFromValue = [] (int v) { return (v > 0 ? "+" : "") + juce::String (v) + " ms"; };
+        offset.setTooltip ("Shift this device's clock. Positive = later, negative = earlier. Use it when a device plays late.");
+        offset.onChange = [this] (int v) { core.session.device (portName).clockOffsetMs = v; core.sessionChanged (true); };
+
+        styleToggle (clockButton, "Clock");
+        clockButton.setTooltip ("Send the master clock to this device");
+        clockButton.onClick = [this] { core.session.device (portName).clockOn = clockButton.getToggleState(); core.sessionChanged (true); };
+
+        styleToggle (muteButton, "Mute");
+        muteButton.getProperties().set ("edge", juce::Colour (0xff4a3a1a).toString());
+        muteButton.onClick = [this]
+        {
+            const bool on = core.session.device (portName).muted;
+            core.performAction (Action::muteDevice, portName);
+            muteButton.setToggleState (! on, juce::dontSendNotification);
+        };
+
+        notesOffButton.setTooltip ("All notes off on all 16 channels of this device");
+        notesOffButton.onClick = [this]
+        {
+            if (auto idx = core.engine.findPortByName (portName, false); idx >= 0)
+                for (int ch = 1; ch <= 16; ++ch)
+                {
+                    core.engine.sendTo (idx, juce::MidiMessage::controllerEvent (ch, 64, 0));
+                    core.engine.sendTo (idx, juce::MidiMessage::allNotesOff (ch));
+                }
+        };
+
+        for (auto* comp : std::initializer_list<juce::Component*> { &channel, &program, &offset, &clockButton, &muteButton, &notesOffButton })
+            addAndMakeVisible (comp);
+        refresh();
+    }
+
+    ProgramChange* DeviceTile::programEntry (bool create)
+    {
+        auto& song = core.session.song();
+        for (auto& p : song.programs) if (p.portName == portName) return &p;
+        if (! create) return nullptr;
+        ProgramChange pc;
+        pc.portName = portName;
+        pc.channel = core.session.device (portName).channel;
+        song.programs.push_back (pc);
+        return &song.programs.back();
+    }
+
+    void DeviceTile::refresh()
+    {
+        const auto* d = core.session.findDevice (portName);
+        const DeviceSettings defaults;
+        const auto& dev = d != nullptr ? *d : defaults;
+        role.setText (dev.role, juce::dontSendNotification);
+        channel.setValue (dev.channel);
+        offset.setValue ((int) dev.clockOffsetMs);
+        clockButton.setToggleState (dev.clockOn, juce::dontSendNotification);
+        muteButton.setToggleState (dev.muted, juce::dontSendNotification);
+        const auto* pc = programEntry (false);
+        program.setValue (pc != nullptr ? pc->program + 1 : 0);
+        repaint();
+    }
+
+    void DeviceTile::resized()
+    {
+        auto r = getLocalBounds().reduced (14, 12);
+        r.removeFromTop (58);
+        role.setBounds (r.removeFromTop (26));
+        r.removeFromTop (10);
+        auto row1 = r.removeFromTop (44);
+        channel.setBounds (row1.removeFromLeft ((row1.getWidth() - 8) / 2));
+        row1.removeFromLeft (8);
+        program.setBounds (row1);
+        r.removeFromTop (8);
+        auto row2 = r.removeFromTop (44);
+        offset.setBounds (row2.removeFromLeft ((row2.getWidth() - 8) / 2));
+        row2.removeFromLeft (8);
+        clockButton.setBounds (row2.withTrimmedTop (14));
+        r.removeFromTop (10);
+        auto row3 = r.removeFromTop (30);
+        muteButton.setBounds (row3.removeFromLeft ((row3.getWidth() - 6) / 2));
+        row3.removeFromLeft (6);
+        notesOffButton.setBounds (row3);
+    }
+
+    void DeviceTile::paint (juce::Graphics& g)
+    {
+        drawPanel (g, getLocalBounds().toFloat());
+        auto r = getLocalBounds().reduced (14, 12);
+        const bool online = core.isOutputOnline (portName);
+        const auto* d = core.session.findDevice (portName);
+        const bool muted = d != nullptr && d->muted;
+
+        double last = 0;
+        for (const auto& p : core.ports) if (! p.isInput && p.name == portName) last = p.lastActivityMs;
+        const bool active = online && core.now - last < 120.0;
+
+        auto top = r.removeFromTop (16);
+        drawLabel (g, online ? (muted ? "Muted" : "Online") : "Offline", top, juce::Justification::centredLeft,
+                   ! online ? danger : (muted ? warn : label));
+        drawLed (g, { (float) top.getRight() - 4.0f, (float) top.getCentreY() }, 7.0f, online ? good : danger, active || ! online);
+
+        g.setColour (online ? text : textOff);
+        g.setFont (fonts::ui (18.0f, true));
+        g.drawText (portName, r.removeFromTop (28), juce::Justification::centredLeft, true);
+
+        // activity bar along the bottom
+        auto bar = getLocalBounds().reduced (14, 0).removeFromBottom (6).withHeight (3).toFloat();
+        g.setColour (key);
+        g.fillRoundedRectangle (bar, 1.5f);
+        if (active) { g.setColour (good); g.fillRoundedRectangle (bar, 1.5f); }
+    }
+
+    // =====================================================================================
+    // RigPage
+    // =====================================================================================
+
+    RigPage::RigPage (AppCore& c) : core (c)
+    {
+        songs.setRowHeight (36);
+        songs.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+        songs.setOutlineThickness (0);
+        addAndMakeVisible (songs);
+
+        addSong.onClick = [this]
+        {
+            Song s; s.name = "Song " + juce::String ((int) core.session.songs.size() + 1); s.bpm = core.session.song().bpm;
+            core.session.songs.insert (core.session.songs.begin() + core.session.currentSong + 1, s);
+            core.selectSong (core.session.currentSong + 1);
+        };
+        dupSong.onClick = [this]
+        {
+            auto s = core.session.song(); s.name << " (copy)";
+            core.session.songs.insert (core.session.songs.begin() + core.session.currentSong + 1, s);
+            core.selectSong (core.session.currentSong + 1);
+        };
+        renameButton.onClick = [this] { renameSong(); };
+        deleteSong.onClick = [this]
+        {
+            if (core.session.songs.size() <= 1) return;
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
+                .withTitle ("Delete song").withMessage ("Delete \"" + core.session.song().name + "\"?")
+                .withButton ("Delete").withButton ("Cancel"),
+                [this] (int result)
+                {
+                    if (result != 1) return;
+                    core.session.songs.erase (core.session.songs.begin() + core.session.currentSong);
+                    core.selectSong (juce::jmin (core.session.currentSong, (int) core.session.songs.size() - 1));
+                });
+        };
+        upButton.onClick = [this]
+        {
+            auto& s = core.session; if (s.currentSong <= 0) return;
+            std::swap (s.songs[(size_t) s.currentSong], s.songs[(size_t) s.currentSong - 1]);
+            --s.currentSong; core.sessionChanged (false);
+        };
+        downButton.onClick = [this]
+        {
+            auto& s = core.session; if (s.currentSong >= (int) s.songs.size() - 1) return;
+            std::swap (s.songs[(size_t) s.currentSong], s.songs[(size_t) s.currentSong + 1]);
+            ++s.currentSong; core.sessionChanged (false);
+        };
+        prevButton.onClick = [this] { core.previousSong(); };
+        nextButton.onClick = [this] { core.nextSong(); };
+        stylePrimary (nextButton);
+        upButton.setTooltip ("Move song up");
+        downButton.setTooltip ("Move song down");
+        for (auto* b : { &addSong, &dupSong, &renameButton, &deleteSong, &upButton, &downButton, &prevButton, &nextButton })
+            addAndMakeVisible (b);
+
+        viewport.setViewedComponent (&tileHolder, false);
+        viewport.setScrollBarsShown (true, false);
+        addAndMakeVisible (viewport);
+
+        minus.onClick = [this] { core.setSongTempo (std::round (core.engine.getTempo()) - 1.0); };
+        plus.onClick  = [this] { core.setSongTempo (std::round (core.engine.getTempo()) + 1.0); };
+        tapButton.onClick = [this] { core.tapTempo(); };
+        tapButton.setTooltip ("Tap a few times in tempo (key T)");
+        nudgeBack.onClick = [this] { core.engine.nudgeClock (5.0); };
+        nudgeFwd.onClick  = [this] { core.engine.nudgeClock (-5.0); };
+        nudgeBack.setTooltip ("Shift the clock 5 ms later, to line up with a band or drummer");
+        nudgeFwd.setTooltip ("Shift the clock 5 ms earlier");
+        startButton.onClick = [this] { if (! core.engine.isTransportRunning()) core.startStop(); };
+        stopButton.onClick = [this] { core.stopAll(); };
+        stylePrimary (startButton);
+        styleToggle (whileStopped, "Clock runs while stopped");
+        whileStopped.setToggleState (core.session.clockWhileStopped, juce::dontSendNotification);
+        whileStopped.setTooltip ("Keep sending clock after Stop, so devices show the tempo");
+        whileStopped.onClick = [this] { core.session.clockWhileStopped = whileStopped.getToggleState(); core.sessionChanged (false); };
+        for (auto* b : { &minus, &tapButton, &plus, &nudgeBack, &nudgeFwd, &startButton, &stopButton, &whileStopped })
+            addAndMakeVisible (b);
+
+        styleToggle (keepAwake, "Keep laptop awake");
+        keepAwake.setToggleState (core.session.keepAwake, juce::dontSendNotification);
+        keepAwake.setTooltip ("No sleep and no screen saver while MIDI Doctor is open");
+        keepAwake.onClick = [this] { core.setKeepAwake (keepAwake.getToggleState()); core.sessionChanged (false); };
+        addAndMakeVisible (keepAwake);
+
+        core.addChangeListener (this);
+        rebuildTiles();
+        startTimerHz (20);
+    }
+
+    RigPage::~RigPage() { core.removeChangeListener (this); }
+
+    void RigPage::changeListenerCallback (juce::ChangeBroadcaster*)
+    {
+        songs.updateContent();
+        songs.repaint();
+        if (core.outputNames() != tileNames) rebuildTiles();
+        else for (auto* t : tiles) t->refresh();
+        whileStopped.setToggleState (core.session.clockWhileStopped, juce::dontSendNotification);
+        keepAwake.setToggleState (core.session.keepAwake, juce::dontSendNotification);
+        repaint();
+    }
+
+    void RigPage::rebuildTiles()
+    {
+        tileNames = core.outputNames();
+        tiles.clear();
+        for (const auto& n : tileNames)
+            tileHolder.addAndMakeVisible (tiles.add (new DeviceTile (core, n)));
+        resized();
+    }
+
+    void RigPage::renameSong()
+    {
+        auto* aw = new juce::AlertWindow ("Rename song", {}, juce::MessageBoxIconType::NoIcon);
+        aw->addTextEditor ("name", core.session.song().name);
+        aw->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        aw->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        aw->enterModalState (true, juce::ModalCallbackFunction::create ([this, aw] (int result)
+        {
+            const auto name = aw->getTextEditorContents ("name").trim();
+            if (result == 1 && name.isNotEmpty()) { core.session.song().name = name; core.sessionChanged (false); }
+        }), true);
+    }
+
+    void RigPage::timerCallback()
+    {
+        if (! isShowing()) return;
+        if (--batteryCountdown <= 0)
+        {
+            batteryCountdown = 200;   // every 10 s
+            const auto b = platform::getBattery();
+            batteryText = b.available ? juce::String (b.percent) + " %" + (b.onPower ? " · plugged in" : " · on battery")
+                                      : (b.onPower ? juce::String ("Mains power") : juce::String::fromUTF8 ("—"));
+        }
+        for (auto* t : tiles) t->repaint();
+        repaint (clockArea);
+        repaint (safetyInfo);
+    }
+
+    // ---- songs list ------------------------------------------------------------------------
+
+    int RigPage::getNumRows() { return (int) core.session.songs.size(); }
+
+    void RigPage::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool)
+    {
+        if (! juce::isPositiveAndBelow (row, (int) core.session.songs.size())) return;
+        const auto& s = core.session.songs[(size_t) row];
+        const bool current = row == core.session.currentSong, next = row == core.session.currentSong + 1;
+        auto r = juce::Rectangle<int> (0, 1, w, h - 2).toFloat();
+        if (current)
+        {
+            g.setColour (goodWell); g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (goodEdge); g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
+        }
+        else if (next)
+        {
+            g.setColour (borderHi); g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
+        }
+        auto t = juce::Rectangle<int> (10, 0, w - 20, h);
+        g.setFont (fonts::mono (11.0f));
+        g.setColour (label);
+        g.drawText (juce::String (row + 1).paddedLeft ('0', 2), t.removeFromLeft (26), juce::Justification::centredLeft);
+        g.drawText (juce::String (s.bpm, 1), t.removeFromRight (46), juce::Justification::centredRight);
+        g.setFont (fonts::ui (13.5f, current));
+        g.setColour (row < core.session.currentSong ? textOff : text);
+        g.drawText (s.name, t, juce::Justification::centredLeft, true);
+    }
+
+    void RigPage::listBoxItemClicked (int row, const juce::MouseEvent&)
+    {
+        if (row != core.session.currentSong) core.selectSong (row);
+    }
+
+    // ---- layout ------------------------------------------------------------------------------
+
+    void RigPage::resized()
+    {
+        auto r = getLocalBounds().reduced (16);
+        setlistArea = r.removeFromLeft (270);
+        r.removeFromLeft (16);
+        clockArea = r.removeFromRight (290);
+        r.removeFromRight (16);
+        devicesArea = r;
+
+        // Setlist
+        auto s = setlistArea.reduced (14);
+        s.removeFromTop (26);
+        auto bottom = s.removeFromBottom (34);
+        prevButton.setBounds (bottom.removeFromLeft (bottom.getWidth() / 3));
+        bottom.removeFromLeft (6);
+        nextButton.setBounds (bottom);
+        s.removeFromBottom (10);
+        auto edit2 = s.removeFromBottom (28);
+        auto edit1 = s.removeFromBottom (28);
+        s.removeFromBottom (10);
+        const int q = (edit1.getWidth() - 12) / 3;
+        addSong.setBounds (edit1.removeFromLeft (q)); edit1.removeFromLeft (6);
+        dupSong.setBounds (edit1.removeFromLeft (q)); edit1.removeFromLeft (6);
+        renameButton.setBounds (edit1);
+        s.removeFromBottom (6);
+        deleteSong.setBounds (edit2.removeFromLeft (q)); edit2.removeFromLeft (6);
+        upButton.setBounds (edit2.removeFromLeft (q)); edit2.removeFromLeft (6);
+        downButton.setBounds (edit2);
+        songs.setBounds (s);
+
+        // Devices
+        viewport.setBounds (devicesArea.withTrimmedTop (30));
+        const int w = viewport.getWidth() - viewport.getScrollBarThickness();
+        const int cols = juce::jmax (1, (w + 12) / (240 + 12));
+        const int tileW = (w - (cols - 1) * 12) / cols, tileH = 262;
+        for (int i = 0; i < tiles.size(); ++i)
+            tiles[i]->setBounds ((i % cols) * (tileW + 12), (i / cols) * (tileH + 12), tileW, tileH);
+        tileHolder.setSize (w, juce::jmax (1, ((tiles.size() + cols - 1) / cols) * (tileH + 12)));
+
+        // Clock panel
+        auto c = clockArea;
+        safetyArea = c.removeFromBottom (170);
+        c.removeFromBottom (16);
+        clockArea = c;
+        auto ci = c.reduced (14);
+        ci.removeFromTop (22);
+        bpmArea = ci.removeFromTop (76);
+        ci.removeFromTop (8);
+        beatArea = ci.removeFromTop (14);
+        ci.removeFromTop (12);
+        auto row = ci.removeFromTop (34);
+        const int third = (row.getWidth() - 12) / 3;
+        minus.setBounds (row.removeFromLeft (third)); row.removeFromLeft (6);
+        tapButton.setBounds (row.removeFromLeft (third)); row.removeFromLeft (6);
+        plus.setBounds (row);
+        ci.removeFromTop (6);
+        auto row2 = ci.removeFromTop (30);
+        nudgeBack.setBounds (row2.removeFromLeft ((row2.getWidth() - 6) / 2)); row2.removeFromLeft (6);
+        nudgeFwd.setBounds (row2);
+        ci.removeFromTop (10);
+        auto row3 = ci.removeFromTop (38);
+        startButton.setBounds (row3.removeFromLeft ((row3.getWidth() - 6) / 2)); row3.removeFromLeft (6);
+        stopButton.setBounds (row3);
+        ci.removeFromTop (10);
+        whileStopped.setBounds (ci.removeFromTop (30));
+
+        auto si = safetyArea.reduced (14);
+        si.removeFromTop (24);
+        keepAwake.setBounds (si.removeFromTop (30));
+        si.removeFromTop (8);
+        safetyInfo = si;
+    }
+
+    void RigPage::paint (juce::Graphics& g)
+    {
+        g.fillAll (background);
+        drawPanel (g, setlistArea.toFloat());
+        drawPanel (g, clockArea.toFloat());
+        drawPanel (g, safetyArea.toFloat());
+
+        auto sTitle = setlistArea.reduced (14).removeFromTop (18);
+        drawLabel (g, "Setlist", sTitle);
+        g.setFont (fonts::mono (11.0f));
+        g.setColour (label);
+        g.drawText (core.session.setlistName, sTitle, juce::Justification::centredRight, true);
+
+        auto dTitle = devicesArea.withHeight (20);
+        drawLabel (g, "Rig " + juce::String::fromUTF8 ("· laptop as hub"), dTitle);
+        g.setFont (fonts::ui (12.0f));
+        g.setColour (label);
+        g.drawText (tiles.isEmpty() ? juce::String ("No MIDI outputs yet. Connect a synth by USB or a MIDI interface.")
+                                    : juce::String ("Every device with its channel, program for this song and clock"),
+                    dTitle, juce::Justification::centredRight, true);
+
+        // Clock
+        drawLabel (g, "Master clock " + juce::String::fromUTF8 ("· laptop"), clockArea.reduced (14).removeFromTop (18));
+        auto display = bpmArea.toFloat();
+        g.setColour (inset);
+        g.fillRoundedRectangle (display, 4.0f);
+        g.setColour (border);
+        g.drawRoundedRectangle (display.reduced (0.5f), 4.0f, 1.0f);
+        const bool running = core.engine.isTransportRunning();
+        g.setColour (good);
+        g.setFont (fonts::mono (44.0f));
+        g.drawText (juce::String (core.engine.getTempo(), 1), bpmArea.reduced (14, 0), juce::Justification::centredLeft);
+        drawLabel (g, running ? "BPM  playing" : "BPM  stopped", bpmArea.reduced (14, 10), juce::Justification::bottomRight,
+                   running ? goodSoft : label);
+
+        const auto ticks = core.engine.ticksSinceStart();
+        const auto bb = barBeatFromTicks (ticks);
+        auto beats = beatArea;
+        for (int i = 1; i <= 4; ++i)
+        {
+            auto cell = beats.removeFromLeft (14).toFloat();
+            beats.removeFromLeft (6);
+            const bool lit = ticks >= 0 && bb.beat == i;
+            g.setColour (lit ? good : juce::Colour (0xff1f3a2b));
+            g.fillRoundedRectangle (cell, 2.0f);
+        }
+        g.setFont (fonts::mono (11.0f));
+        g.setColour (label);
+        g.drawText (ticks >= 0 ? "Bar " + juce::String (bb.bar) : juce::String ("Bar 1"), beats, juce::Justification::centredRight);
+
+        // Safety
+        drawLabel (g, "Show safety", safetyArea.reduced (14).removeFromTop (18));
+        auto info = safetyInfo;
+        auto line = [&] (const juce::String& name, const juce::String& value, bool ok)
+        {
+            auto l = info.removeFromTop (22);
+            drawLed (g, { (float) l.getX() + 4.0f, (float) l.getCentreY() }, 6.0f, ok ? good : warn, true);
+            g.setFont (fonts::ui (12.5f));
+            g.setColour (text);
+            g.drawText (name, l.withTrimmedLeft (16), juce::Justification::centredLeft);
+            g.setFont (fonts::mono (11.5f));
+            g.setColour (textMuted);
+            g.drawText (value, l, juce::Justification::centredRight);
+        };
+        line ("Battery", batteryText, ! batteryText.contains ("on battery"));
+        line ("Devices reconnect", "automatic", true);
+        line ("Stage mode lock", "hold L", true);
+    }
+}

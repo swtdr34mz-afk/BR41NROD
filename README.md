@@ -3,31 +3,52 @@
 See what your MIDI gear really sends, find stuck notes and clock problems, and silence everything with one button.
 Free, offline, no account, no tracking. Windows and macOS.
 
-**Status: Phase 3 prototype (v0.1.0).** What works today is listed below. Routing, zones, setlist,
-master clock and stage mode follow in Phase 4.
+**Status: Phase 4 (v0.2.0).** Built for DAWless setups: the laptop is the MIDI hub and the brain
+of your rig. Not yet tested with real hardware on Windows and macOS.
 
-## What works in v0.1.0
+## Rig: the laptop as hub
 
-- **Ports:** every MIDI input and output is found automatically. Plug devices in or out at any time;
-  they reconnect on their own. Click a port to switch it off or on (remembered).
-- **Live monitor:** every message in plain language, e.g. `Note On · C3 vel 100`, `CC 74 = 64 · Brightness`,
-  `SysEx · Identity Reply · Akai`. Up to 20,000 messages kept.
-- **Filters:** Notes, CC, Program, Pitch, Aftertouch, SysEx, Clock, Transport, Active Sensing.
-  Clock and Active Sensing are hidden by default.
-- **Inspector:** channel, value, raw bytes, value bar, explanation, SysEx structure check. Copy the hex
-  or send the message again to any output.
-- **Diagnostics:** held/stuck notes (Note On without Note Off for more than 4 seconds), incoming clock
-  tempo, jitter and dropouts, activity LEDs for all 16 channels.
-- **Panic:** Sustain off, All Sound Off and All Notes Off on all 16 channels of every open output.
-- **Settings** are saved automatically: window, filters, note naming (C3 or C4 for middle C), disabled ports.
+- **Setlist:** songs with tempo, program changes and keyboard zones. Changing the song sends every
+  program change, sets the tempo and switches the zones in one go.
+- **Device tiles:** one per MIDI output. Channel, program for the current song, clock on/off,
+  clock offset in ms (for devices that play late), mute, notes off. Offline devices show in red.
+- **Master clock:** tempo, tap tempo, nudge, Start/Stop to all clocked devices at once,
+  Song Position reset on Start, optional clock while stopped.
+- **Show safety:** keeps the laptop and screen awake, shows the battery, reconnects devices by itself.
+  If a controller is unplugged mid-note, every note it was holding is released on the synths.
 
-## Keyboard
+## Zones
 
-| Key | Action |
-| --- | --- |
-| Space | Pause / resume the log view |
-| Ctrl/Cmd + K | Clear the log |
-| Ctrl/Cmd + Shift + P | Panic |
+- Split and layer one controller across several devices, per song: key range, channel in/out,
+  transpose, velocity window (play a layer only when you hit hard), velocity curve, fixed velocity,
+  message filters and CC remapping (e.g. `1>74` makes the mod wheel move the filter).
+- "Learn range": press the lowest and highest key.
+- A Note Off always goes where its Note On went, even if you change song while holding a key.
+
+## Live controls
+
+- Learn any pad, key, pedal or button and give it a job: next/previous song, start/stop, stop all,
+  panic, tap tempo, mute a device. "Block" keeps it from also playing a sound.
+- Laptop keys: Space or Right = next song, Left = previous, Return = start/stop, T = tap tempo,
+  Ctrl/Cmd + Shift + P = panic.
+
+## Stage mode
+
+- Red on black so your eyes stay used to the dark. Huge song name, tempo, beat and bar,
+  next song, device status, big buttons.
+- Locked against stray clicks: hold L for 2 seconds to unlock or lock. Panic always works.
+- A big warning when a device drops out; the clock keeps running for the others.
+
+## Monitor and diagnostics
+
+- Every incoming message in plain language, filters, inspector with SysEx check, copy hex,
+  send a message again to any output.
+- Held/stuck notes, incoming clock tempo/jitter/dropouts, activity LEDs for all 16 channels.
+
+## Saving
+
+Setlist and settings are saved automatically next to the app settings
+(`MIDI Doctor Setlist.json`). Menu → Save setlist as… / Open setlist… to keep sets for different gigs.
 
 ## First start
 
@@ -53,13 +74,15 @@ macOS Universal build: add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`.
 ## Layout
 
 ```
-core/       MIDI decoding, stuck notes, clock analysis, lock-free FIFO (plain C++, no JUCE, unit-tested)
-app/        JUCE app: MIDI engine (ports, hot-plug, panic) and user interface
+core/       MIDI decoding, router (zones/layers), master clock timing, stuck notes, clock analysis,
+            lock-free FIFO (plain C++, no JUCE, unit-tested incl. thread tests)
+app/        JUCE app: MIDI engine (ports, hot-plug, real-time routing, clock timer), session/setlist,
+            Rig, Zones, Monitor and Stage pages
 swtd-core/  shared SWTD AUDIO look (colours, fonts, panels, buttons) for all seven tools
 tests/      core tests
 ```
 
-MIDI arrives on the operating system's MIDI threads and goes into one lock-free FIFO per input,
-so the interface can never slow down or block incoming MIDI.
+Routing happens directly on the operating system's MIDI threads, without locks or memory allocation,
+so the interface can never slow down your playing. The master clock runs on its own 1 ms timer.
 
 Support development: Ko-fi (link follows with the first release).

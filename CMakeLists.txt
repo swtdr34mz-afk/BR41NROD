@@ -1,6 +1,6 @@
 cmake_minimum_required (VERSION 3.22)
 
-project (MIDI_DOCTOR VERSION 0.1.0 LANGUAGES C CXX)
+project (MIDI_DOCTOR VERSION 0.2.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,7 +14,9 @@ endif()
 # ---------------------------------------------------------------------------
 add_library (mididoc_core STATIC
     core/Describe.cpp
-    core/Analyzers.cpp)
+    core/Analyzers.cpp
+    core/Routing.cpp
+    core/Clock.cpp)
 target_include_directories (mididoc_core PUBLIC core)
 target_compile_features (mididoc_core PUBLIC cxx_std_20)
 
@@ -59,8 +61,16 @@ juce_add_gui_app (MidiDoctor
 
 target_sources (MidiDoctor PRIVATE
     app/Main.cpp
+    app/AppCore.cpp
+    app/MainComponent.cpp
     app/MidiEngine.cpp
-    app/MainComponent.cpp)
+    app/MonitorPage.cpp
+    app/MonitorParts.cpp
+    app/Platform.cpp
+    app/RigPage.cpp
+    app/Session.cpp
+    app/StageView.cpp
+    app/ZonesPage.cpp)
 
 target_include_directories (MidiDoctor PRIVATE app swtd-core)
 

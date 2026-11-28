@@ -1,0 +1,86 @@
+#pragma once
+// The app's brain on the message thread: session, song changes, live controls, learn mode,
+// diagnostics state, saving. UI pages read from here and call into it.
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "Analyzers.h"
+#include "Describe.h"
+#include "EventLog.h"
+#include "MidiEngine.h"
+#include "Session.h"
+
+#include <array>
+#include <map>
+#include <set>
+
+namespace swtd::mididoc
+{
+    class AppCore : public juce::ChangeBroadcaster, private juce::Timer
+    {
+    public:
+        explicit AppCore (juce::PropertiesFile& settings);
+        ~AppCore() override;
+
+        juce::PropertiesFile& settings;
+        MidiEngine engine;
+        Session session;
+        DescribeOptions describeOptions;
+
+        // Diagnostics (filled from incoming MIDI)
+        EventLog log { 20000 };
+        StuckNoteTracker stuckNotes;
+        std::map<uint16_t, ClockAnalyzer> clocks;
+        std::array<double, 16> channelActivity {};
+        std::array<int, 128> keysDown {};     // how many inputs currently hold each note
+        std::vector<MidiEngine::PortView> ports;
+        double now = 0;
+
+        // Called every tick (30 per second) with the events that just arrived.
+        std::function<void (const std::vector<MidiEvent>&)> onEvents;
+        std::function<void (const juce::String& message)> onNotice;   // short status messages
+
+        // ---- Session ----------------------------------------------------------------
+        void sessionChanged (bool rebuild = true);   // rebuilds routing/clock and saves soon
+        void selectSong (int index);
+        void nextSong()     { selectSong (session.currentSong + 1); }
+        void previousSong() { selectSong (session.currentSong - 1); }
+        void setSongTempo (double bpm);
+        void tapTempo();
+        void startStop();
+        void stopAll();
+        int panic();
+        void setKeepAwake (bool);
+        void performAction (Action a, const juce::String& param);
+
+        bool exportSetlist (const juce::File&);
+        bool importSetlist (const juce::File&, juce::String& error);
+        juce::File sessionFile() const;
+
+        // ---- Learn ------------------------------------------------------------------
+        // The next note-on or CC from any input is handed to the callback (once).
+        void beginLearn (std::function<void (int port, bool isNote, int channel, int number)> cb);
+        void cancelLearn() { learnCallback = nullptr; }
+        bool isLearning() const { return learnCallback != nullptr; }
+
+        // ---- Lookups ----------------------------------------------------------------
+        juce::String portName (int index) const;
+        juce::StringArray inputNames() const;
+        juce::StringArray outputNames() const;   // online outputs plus remembered devices
+        bool isOutputOnline (const juce::String& name) const;
+        std::vector<juce::String> lostDevices() const;   // rig devices that dropped out during this session
+        int heldNoteWarnings() const;
+
+    private:
+        void timerCallback() override;
+        void rebuildRouting();
+        void handleLiveControls (const MidiEvent& e);
+        void portsChanged();
+
+        TapTempo tap;
+        std::function<void (int, bool, int, int)> learnCallback;
+        std::array<std::array<uint8_t, 128>, 16> lastCc {};
+        std::set<juce::String> seenOnline;
+        int saveCountdown = -1;
+    };
+}
