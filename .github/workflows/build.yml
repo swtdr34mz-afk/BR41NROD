@@ -1,0 +1,80 @@
+name: Build
+
+# Builds MIDI Doctor for Windows (x64) and macOS (Universal: Intel + Apple Silicon)
+# on every push and pull request. Releases are only made from a version tag (v1.2.3),
+# so prototypes never go public by accident.
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          else
+            cmake -S . -B build -A x64
+          fi
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Core tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 -oE 'VERSION [0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | cut -d' ' -f2)
+          mkdir -p dist
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            APP=$(find build -name "MIDI Doctor.app" -maxdepth 4 | head -1)
+            ditto -c -k --keepParent "$APP" "dist/MIDI-Doctor-$VERSION-macOS.zip"
+          else
+            EXE=$(find build -name "MIDI Doctor.exe" | head -1)
+            mkdir -p "pkg/MIDI Doctor"
+            cp "$EXE" "pkg/MIDI Doctor/"
+            cp README.md "pkg/MIDI Doctor/README.txt"
+            (cd pkg && 7z a "../dist/MIDI-Doctor-$VERSION-Windows.zip" "MIDI Doctor" > /dev/null)
+          fi
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MIDI-Doctor-${{ matrix.name }}
+          path: dist/*.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
