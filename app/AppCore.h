@@ -8,7 +8,9 @@
 #include "Describe.h"
 #include "EventLog.h"
 #include "MidiEngine.h"
+#include "RemoteServer.h"
 #include "Session.h"
+#include "ShowRecorder.h"
 
 #include <array>
 #include <map>
@@ -26,6 +28,8 @@ namespace swtd::br41nrod
         MidiEngine engine;
         Session session;
         DescribeOptions describeOptions;
+        ShowRecorder recorder;
+        RemoteServer remote;
 
         // Diagnostics (filled from incoming MIDI)
         EventLog log { 20000 };
@@ -39,6 +43,7 @@ namespace swtd::br41nrod
         // Called every tick (30 per second) with the events that just arrived.
         std::function<void (const std::vector<MidiEvent>&)> onEvents;
         std::function<void (const juce::String& message)> onNotice;   // short status messages
+        std::vector<std::function<void (const std::vector<MidiEvent>&)>> eventTaps;   // more listeners (soundcheck)
 
         // ---- Session ----------------------------------------------------------------
         void sessionChanged (bool rebuild = true);   // rebuilds routing/clock and saves soon
@@ -52,6 +57,12 @@ namespace swtd::br41nrod
         int panic();
         void setKeepAwake (bool);
         void performAction (Action a, const juce::String& param);
+        void setRecording (bool);
+
+        // ---- Phone remote -----------------------------------------------------------
+        void setPhoneRemote (bool);
+        void newPhoneKey();                    // old links stop working
+        bool isPhoneRemoteOn() const { return remote.isRunning(); }
 
         bool exportSetlist (const juce::File&);
         bool importSetlist (const juce::File&, juce::String& error);
@@ -90,5 +101,8 @@ namespace swtd::br41nrod
         std::array<std::array<uint8_t, 128>, 16> lastCc {};
         std::set<juce::String> seenOnline;
         int saveCountdown = -1;
+        int remoteCountdown = 0;
+        void handleRemote (const juce::String& action, double value);
+        juce::String remoteState() const;
     };
 }

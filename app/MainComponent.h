@@ -7,6 +7,7 @@
 #include "AppCore.h"
 #include "MonitorPage.h"
 #include "RigPage.h"
+#include "SoundcheckPage.h"
 #include "StageView.h"
 #include "Widgets.h"
 #include "ZonesPage.h"
@@ -25,7 +26,8 @@ namespace swtd::br41nrod
         void mouseUp (const juce::MouseEvent&) override;
 
     private:
-        enum class Tab { rig, zones, monitor };
+        enum class Tab { rig, zones, soundcheck, monitor };
+        static constexpr int numTabs = 4;
         void showTab (Tab);
         void setStageMode (bool);
         void showMenu();
@@ -36,18 +38,20 @@ namespace swtd::br41nrod
         AppCore core;
         RigPage rig { core };
         ZonesPage zones { core };
+        SoundcheckPage soundcheck { core };
         MonitorPage monitor { core };
         StageView stage { core };
         juce::TooltipWindow tooltips { this, 600 };
 
         Tab tab = Tab::rig;
-        juce::TextButton menuButton { juce::String::fromUTF8 ("Menu") }, stageButton { "STAGE MODE" }, panicButton { "PANIC" };
+        juce::TextButton menuButton { juce::String::fromUTF8 ("Menu") }, stageButton { "STAGE MODE" }, panicButton { "PANIC" }, recButton { "REC" };
+        void updateRecButton();
         juce::String notice;
         double noticeUntil = 0;
         std::unique_ptr<juce::FileChooser> chooser;
 
         juce::Rectangle<int> headerArea, navArea, contentArea;
-        std::array<juce::Rectangle<int>, 3> tabAreas;
+        std::array<juce::Rectangle<int>, numTabs> tabAreas;
         juce::Rectangle<int> songBox, clockBox, rigBox;
        #if BR41NROD_SELFTEST
         juce::String demoScene;

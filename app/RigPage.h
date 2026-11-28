@@ -24,6 +24,37 @@ namespace swtd::br41nrod
         ProgramChange* programEntry (bool create);
     };
 
+    // QR code for a link, dark modules on a light card (what every phone camera reads).
+    class QrView : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        void setText (const juce::String&);
+        void paint (juce::Graphics&) override;
+        std::function<void()> onClick;
+        void mouseUp (const juce::MouseEvent&) override { if (onClick) onClick(); }
+    private:
+        juce::String text;
+        std::vector<std::vector<bool>> modules;
+    };
+
+    // Phone remote: on/off, QR code, link and how many phones are connected.
+    class PhonePanel : public juce::Component
+    {
+    public:
+        explicit PhonePanel (AppCore&);
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void refresh();
+        static constexpr int fullHeight = 168, compactHeight = 78;
+
+    private:
+        void showBigQr();
+        AppCore& core;
+        juce::TextButton toggle, bigQr { "Show QR code" };
+        QrView qr;
+        juce::String shownUrl;
+    };
+
     class RigPage : public juce::Component, private juce::ListBoxModel, private juce::Timer, private juce::ChangeListener
     {
     public:
@@ -62,6 +93,8 @@ namespace swtd::br41nrod
                          nudgeBack { juce::String::fromUTF8 ("◀ Nudge") }, nudgeFwd { juce::String::fromUTF8 ("Nudge ▶") },
                          startButton { juce::String::fromUTF8 ("▶ Start all") }, stopButton { juce::String::fromUTF8 ("■ Stop all") },
                          whileStopped;
+        PhonePanel phone { core };
+
         // Safety
         juce::TextButton keepAwake;
         juce::String batteryText;

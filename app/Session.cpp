@@ -92,6 +92,9 @@ namespace swtd::br41nrod
                 set (x, "low", z.lowNote); set (x, "high", z.highNote); set (x, "transpose", z.transpose);
                 set (x, "velMin", z.velMin); set (x, "velMax", z.velMax); set (x, "velCurve", z.velCurve);
                 set (x, "fixedVelocity", z.fixedVelocity); set (x, "pass", (int) z.passMask);
+                set (x, "chord", z.chord);
+                set (x, "arpMode", z.arp.mode); set (x, "arpRate", z.arp.rateTicks); set (x, "arpOctaves", z.arp.octaves);
+                set (x, "arpGate", z.arp.gatePercent); set (x, "arpLatch", z.arp.latch);
                 set (x, "ccMaps", arr (z.ccMaps, [] (const CcMap& m)
                 {
                     auto c = obj(); set (c, "from", (int) m.from); set (c, "to", (int) m.to); return c;
@@ -163,6 +166,12 @@ namespace swtd::br41nrod
                     return CcMap { (uint8_t) juce::jlimit (0, 127, geti (c, "from", 0)), (uint8_t) juce::jlimit (0, 127, geti (c, "to", 0)) };
                 });
                 if (z.ccMaps.size() > 8) z.ccMaps.resize (8);
+                z.chord = juce::jlimit (0, chordTypeCount() - 1, geti (x, "chord", 0));
+                z.arp.mode = juce::jlimit (0, ArpMode::count - 1, geti (x, "arpMode", 0));
+                z.arp.rateTicks = arpRate (arpRateIndexForTicks (geti (x, "arpRate", 6))).ticks;
+                z.arp.octaves = juce::jlimit (1, 4, geti (x, "arpOctaves", 1));
+                z.arp.gatePercent = juce::jlimit (5, 100, geti (x, "arpGate", 50));
+                z.arp.latch = getb (x, "arpLatch", false);
                 return z;
             });
             return song;

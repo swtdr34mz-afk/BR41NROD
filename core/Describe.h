@@ -38,6 +38,8 @@ namespace swtd::br41nrod
     const char* controllerName (int cc);           // "" when the number has no standard meaning
     std::string manufacturerName (const uint8_t* sysex, int numBytes); // "" when unknown
     std::string toHex (const uint8_t* bytes, int numBytes, int maxBytes = 48);
+    // For a MIDI Identity Reply: who made the device ("" when it is no identity reply).
+    std::string identityReplyMaker (const uint8_t* bytes, int numBytes);
     const char* categoryName (Category c);
 
     // SysEx sanity check used by diagnostics. Empty string = looks fine.

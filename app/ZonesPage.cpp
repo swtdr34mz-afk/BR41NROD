@@ -52,7 +52,9 @@ namespace swtd::br41nrod
             juce::String text = z.name + juce::String::fromUTF8 (" · ") + z.dstPort
                               + (z.dstChannel > 0 ? " ch " + juce::String (z.dstChannel) : juce::String())
                               + (z.transpose != 0 ? " " + juce::String (z.transpose > 0 ? "+" : "") + juce::String (z.transpose) + " st" : juce::String())
-                              + (z.velMin > 1 ? " vel > " + juce::String (z.velMin - 1) : juce::String());
+                              + (z.velMin > 1 ? " vel > " + juce::String (z.velMin - 1) : juce::String())
+                              + (z.chord > 0 ? juce::String::fromUTF8 (" · ") + chordShape (z.chord).name : juce::String())
+                              + (z.arp.mode != ArpMode::off ? juce::String::fromUTF8 (" · arp ") + arpModeName (z.arp.mode) : juce::String());
             g.drawText (text, lane.toNearestInt().reduced (6, 0), juce::Justification::centredLeft, true);
         }
 
@@ -244,9 +246,59 @@ namespace swtd::br41nrod
             changed();
         };
 
+        // ---- Chords & arpeggiator ----
+        for (int t = 0; t < chordTypeCount(); ++t)
+            chord.box.addItem (t == 0 ? juce::String ("Off (single note)") : juce::String (chordShape (t).name), t + 1);
+        chord.box.setSelectedId (z.chord + 1, juce::dontSendNotification);
+        chord.box.setTooltip ("One finger plays a whole chord on this device");
+        chord.box.onChange = [this] { zone().chord = chord.box.getSelectedId() - 1; changed(); };
+
+        for (int m = 0; m < ArpMode::count; ++m) arpMode.box.addItem (arpModeName (m), m + 1);
+        arpMode.box.setSelectedId (z.arp.mode + 1, juce::dontSendNotification);
+        arpMode.box.setTooltip ("Arpeggiate the held notes (or the chord), locked to the master clock");
+        arpMode.box.onChange = [this] { zone().arp.mode = arpMode.box.getSelectedId() - 1; updateArpEnablement(); changed(); };
+
+        for (int ri = 0; ri < arpRateCount(); ++ri) arpRate.box.addItem (swtd::br41nrod::arpRate (ri).name, ri + 1);
+        arpRate.box.setSelectedId (arpRateIndexForTicks (z.arp.rateTicks) + 1, juce::dontSendNotification);
+        arpRate.box.onChange = [this] { zone().arp.rateTicks = swtd::br41nrod::arpRate (arpRate.box.getSelectedId() - 1).ticks; changed(); };
+
+        octaves.setValue (z.arp.octaves);
+        octaves.onChange = [this] (int v) { zone().arp.octaves = v; changed(); };
+        gate.step = 5;
+        gate.textFromValue = [] (int v) { return juce::String (v) + " %"; };
+        gate.setValue (z.arp.gatePercent);
+        gate.setTooltip ("How long each arp note sounds, as part of one step");
+        gate.onChange = [this] (int v) { zone().arp.gatePercent = v; changed(); };
+
+        styleToggle (latch, "Latch", true);
+        latch.setTooltip ("The arp keeps running after you let go. Play a new chord to change it, Panic stops it.");
+        latch.setToggleState (z.arp.latch, juce::dontSendNotification);
+        latch.onClick = [this] { zone().arp.latch = latch.getToggleState(); changed(); };
+        updateArpEnablement();
+
         for (auto* comp : std::initializer_list<juce::Component*> { &name, &src, &srcCh, &dst, &dstCh, &low, &high, &transpose,
-                                                                   &velMin, &velMax, &curve, &fixed, &learn, &remove, &ccMaps })
+                                                                   &velMin, &velMax, &curve, &fixed, &learn, &remove, &ccMaps,
+                                                                   &chord, &arpMode, &arpRate, &octaves, &gate, &latch })
             addAndMakeVisible (comp);
+    }
+
+    void ZoneRow::updateArpEnablement()
+    {
+        const bool on = zone().arp.mode != ArpMode::off;
+        for (auto* c : std::initializer_list<juce::Component*> { &arpRate, &octaves, &gate, &latch })
+        {
+            c->setEnabled (on);
+            c->setAlpha (on ? 1.0f : 0.4f);
+        }
+    }
+
+    void ZoneRow::updateLed()
+    {
+        bool now = zone().arp.mode != ArpMode::off && core.engine.isArpSounding (index);
+       #if BR41NROD_SELFTEST
+        if (core.demo && zone().arp.mode != ArpMode::off) { const auto t = core.engine.ticksSinceStart(); now = t >= 0 && t % 6 < 3; }
+       #endif
+        if (now != ledOn) { ledOn = now; repaint (arpMode.getBounds().withX (arpMode.getRight() - 14).withWidth (14).expanded (4)); }
     }
 
     Zone& ZoneRow::zone()
@@ -293,6 +345,16 @@ namespace swtd::br41nrod
         row3.removeFromRight (10);
         const int bw = juce::jmin (78, (row3.getWidth() - 7 * 4) / 8);
         for (auto* b : passButtons) { b->setBounds (row3.removeFromLeft (bw)); row3.removeFromLeft (4); }
+
+        r.removeFromTop (12);
+        auto row4 = r.removeFromTop (44);
+        const int cw = (row4.getWidth() - 5 * 6) / 7;
+        chord.setBounds (row4.removeFromLeft (cw + cw / 2)); row4.removeFromLeft (18);
+        arpMode.setBounds (row4.removeFromLeft (cw + cw / 2)); row4.removeFromLeft (6);
+        arpRate.setBounds (row4.removeFromLeft (cw)); row4.removeFromLeft (6);
+        octaves.setBounds (row4.removeFromLeft (cw)); row4.removeFromLeft (6);
+        gate.setBounds (row4.removeFromLeft (cw)); row4.removeFromLeft (6);
+        latch.setBounds (row4.withTrimmedTop (14));
     }
 
     void ZoneRow::paint (juce::Graphics& g)
@@ -310,6 +372,12 @@ namespace swtd::br41nrod
         arrow.startNewSubPath (x1 - 4.0f, y - 4.0f); arrow.lineTo (x1, y); arrow.lineTo (x1 - 4.0f, y + 4.0f);
         g.setColour (good);
         g.strokePath (arrow, juce::PathStrokeType (1.3f));
+
+        // separator above the chord/arp row + arp activity LED
+        g.setColour (border.withAlpha (0.6f));
+        g.fillRect (juce::Rectangle<int> (chord.getX(), chord.getY() - 7, getWidth() - chord.getX() - 14, 1));
+        if (zone().arp.mode != ArpMode::off)
+            drawLed (g, { (float) arpMode.getRight() - 5.0f, (float) arpMode.getY() + 6.0f }, 7.0f, good, ledOn);
 
         if (! core.isOutputOnline (zone().dstPort) && zone().dstPort.isNotEmpty())
         {
@@ -459,7 +527,9 @@ namespace swtd::br41nrod
 
     void ZonesPage::timerCallback()
     {
-        if (isShowing()) keyboard.repaint();
+        if (! isShowing()) return;
+        keyboard.repaint();
+        for (auto* z : zoneRows) z->updateLed();
     }
 
     void ZonesPage::resized()

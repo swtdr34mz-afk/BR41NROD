@@ -2,10 +2,29 @@
 
 **The brain of your DAWless rig.** Your laptop becomes the MIDI hub of your live setup: setlist,
 program changes, master clock, keyboard splits and layers, and a stage mode you can read in the dark.
-Spoken "brainrod". Free, offline, no account, no tracking. Windows and macOS.
+Spoken "brainrod". Free, offline, no account, no tracking. Windows, macOS and Linux.
 
-**Status: Phase 4 (v0.2.0).** Built for DAWless setups: the laptop is the MIDI hub and the brain
-of your rig. Not yet tested with real hardware on Windows and macOS.
+**Download:** [Releases](https://github.com/swtdr34mz-afk/BR41NROD/releases) ·
+**Bugs & ideas:** [Discord](https://discord.gg/38wPnGZb7) · **Support:** [Ko-fi](https://ko-fi.com/swtdr34mz)
+
+## Live highlights
+
+- **Phone remote:** turn it on in the Rig tab, scan the QR code, and your phone shows big red buttons:
+  next/previous song, start/stop, tap, tempo ±, panic and the setlist (tap a song twice to jump).
+  Phone and laptop must be on the same Wi-Fi. Nothing to install. The link contains a secret key;
+  Menu → *New phone link* makes the old QR codes stop working.
+- **Soundcheck:** one click walks through every device: connected? answers to a MIDI Identity Request?
+  test sound (chord for synths, kick/snare/hat for drum machines, you confirm "Heard it")?
+  channels of zones and program changes match? clock where it is needed, and only one clock?
+  It also spots MIDI loops (what goes out comes straight back in). On the right: the show checklist.
+- **Show recorder (REC in the header):** everything you play on your controllers is saved as MIDI,
+  one `.mid` per song (one track per controller), lined up with the bars of the master clock.
+  A take starts with the first note, ends at the next song or after a minute of silence, and is written
+  to disk every 10 seconds. Files: *Documents/BR41NROD Recordings/<date>/*.
+- **Chords and arpeggiator per zone:** one finger plays a chord (Major, Minor, 7, Maj7, Min7, Min9,
+  Add9, Sus2, Sus4, Dim, Power, Fifths, Octave, Stack 4). The arpeggiator plays the held notes or the
+  chord, locked to the master clock: Up, Down, Up/Down, Random, As played, 1/4 to 1/32 with triplets,
+  1–4 octaves, gate, latch.
 
 ## Rig: the laptop as hub
 
@@ -24,6 +43,7 @@ of your rig. Not yet tested with real hardware on Windows and macOS.
   transpose, velocity window (play a layer only when you hit hard), velocity curve, fixed velocity,
   message filters and CC remapping (e.g. `1>74` makes the mod wheel move the filter).
 - "Learn range": press the lowest and highest key.
+- Chord and arpeggiator per zone (see above). The arp uses the zone's channel, or the device's channel.
 - A Note Off always goes where its Note On went, even if you change song while holding a key.
 
 ## Live controls
@@ -55,14 +75,19 @@ Setlist and settings are saved automatically next to the app settings
 
 - **macOS:** the app is not signed yet. Right-click *BR41NROD.app* → *Open* → *Open*. Only needed once.
 - **Windows:** SmartScreen may warn about an unknown app. Click *More info* → *Run anyway*.
+- **Linux:** unpack and start `BR41NROD/BR41NROD` (ALSA MIDI).
+- **Phone remote and the firewall:** the first time you switch it on, Windows or macOS asks whether
+  BR41NROD may accept network connections. Allow it (on Windows: *private networks*).
+  Venue or hotel Wi-Fi often blocks devices from seeing each other; then switch on your phone's hotspot
+  and connect the laptop to it. The remote uses port 4141 (or the next free one up to 4150).
 - **Windows and port sharing:** on older Windows MIDI, a port that another app (e.g. your DAW) has open
   cannot be opened a second time. BR41NROD then shows the port in red with "in use". Windows 11 with
   Windows MIDI Services removes this limit.
 
 ## Building
 
-Needs CMake 3.22+ and a C++20 compiler (Visual Studio 2022 or Xcode 15+). JUCE 8.0.10 is downloaded
-automatically, or put it in `./JUCE`.
+Needs CMake 3.22+ and a C++20 compiler (Visual Studio 2022, Xcode 15+ or GCC 11+). JUCE 8.0.10 is
+downloaded automatically, or put it in `./JUCE`.
 
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -75,10 +100,13 @@ macOS Universal build: add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`.
 ## Layout
 
 ```
-core/       MIDI decoding, router (zones/layers), master clock timing, stuck notes, clock analysis,
-            lock-free FIFO (plain C++, no JUCE, unit-tested incl. thread tests)
+core/       MIDI decoding, router (zones/layers/chords), arpeggiators, master clock timing, MIDI file
+            writer, stuck notes, clock analysis, lock-free FIFO, tiny HTTP parsing
+            (plain C++, no JUCE, unit-tested incl. thread tests)
 app/        JUCE app: MIDI engine (ports, hot-plug, real-time routing, clock timer), session/setlist,
-            Rig, Zones, Monitor and Stage pages
+            Rig, Zones, Soundcheck, Monitor and Stage pages, show recorder, phone remote server
+            (RemotePage.html is the phone page)
+third_party/qrcodegen  QR code generator by Project Nayuki (MIT licence)
 swtd-core/  shared SWTD AUDIO look (colours, fonts, panels, buttons) for all seven tools
 tests/      core tests
 ```
@@ -86,4 +114,9 @@ tests/      core tests
 Routing happens directly on the operating system's MIDI threads, without locks or memory allocation,
 so the interface can never slow down your playing. The master clock runs on its own 1 ms timer.
 
-Support development: Ko-fi (link follows with the first release).
+## Releases
+
+When a new version number in `CMakeLists.txt` reaches `main`, GitHub builds Windows, macOS and Linux
+and publishes the release with the text from `RELEASE_NOTES.md`. Nothing else to do.
+
+Support development: [Ko-fi](https://ko-fi.com/swtdr34mz)

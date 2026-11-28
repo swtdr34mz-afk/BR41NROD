@@ -18,6 +18,7 @@ namespace swtd::br41nrod
 
         addChildComponent (rig);
         addChildComponent (zones);
+        addChildComponent (soundcheck);
         addChildComponent (monitor);
         addChildComponent (stage);
         stage.onLeave = [this] { setStageMode (false); };
@@ -32,16 +33,21 @@ namespace swtd::br41nrod
         styleDanger (panicButton);
         panicButton.setTooltip ("All notes off, all sound off and sustain off everywhere (Ctrl/Cmd + Shift + P)");
         panicButton.onClick = [this] { core.panic(); };
-        for (auto* b : { &menuButton, &stageButton, &panicButton }) addAndMakeVisible (b);
+        recButton.setClickingTogglesState (false);
+        recButton.getProperties().set ("caps", true);
+        recButton.onClick = [this] { core.setRecording (! core.recorder.isEnabled()); updateRecButton(); };
+        updateRecButton();
+        for (auto* b : { &menuButton, &stageButton, &panicButton, &recButton }) addAndMakeVisible (b);
 
         keepKeysForApp (*this);
-        tab = (Tab) juce::jlimit (0, 2, settings.getIntValue ("tab", 0));
+        tab = (Tab) juce::jlimit (0, numTabs - 1, settings.getIntValue ("tab", 0));
         showTab (tab);
        #if BR41NROD_SELFTEST
         demoScene = juce::SystemStats::getEnvironmentVariable ("BR41NROD_DEMO", {});
         demoStart = nowMs();
         if (demoScene == "zones") showTab (Tab::zones);
         else if (demoScene == "monitor") showTab (Tab::monitor);
+        else if (demoScene == "soundcheck") showTab (Tab::soundcheck);
         else if (demoScene == "stage") setStageMode (true);
         else if (demoScene.isNotEmpty()) showTab (Tab::rig);
        #endif
@@ -61,6 +67,7 @@ namespace swtd::br41nrod
         tab = t;
         rig.setVisible (t == Tab::rig);
         zones.setVisible (t == Tab::zones);
+        soundcheck.setVisible (t == Tab::soundcheck);
         monitor.setVisible (t == Tab::monitor);
         repaint();
     }
@@ -110,12 +117,39 @@ namespace swtd::br41nrod
             });
         });
         m.addSeparator();
-        juce::PopupMenu monitorMenu;
+        m.addSectionHeader ("Live");
+        m.addItem ("Show recorder (one MIDI file per song)", true, core.recorder.isEnabled(), [this] { core.setRecording (! core.recorder.isEnabled()); updateRecButton(); });
+        m.addItem (juce::String::fromUTF8 ("Open recordings folder"), [this]
+        {
+            auto f = core.recorder.folder();
+            f.createDirectory();
+            f.startAsProcess();
+        });
+        m.addItem ("Phone remote", true, core.isPhoneRemoteOn(), [this] { core.setPhoneRemote (! core.isPhoneRemoteOn()); showTab (Tab::rig); });
+        m.addItem ("New phone link (old QR codes stop working)", core.isPhoneRemoteOn(), false, [this] { core.newPhoneKey(); });
+        m.addItem ("Soundcheck", [this] { showTab (Tab::soundcheck); soundcheck.check.runAll(); });
+        m.addSeparator();
         m.addItem ("Monitor and note-name settings", [this] { monitor.showSettingsMenu (menuButton); });
         m.addSeparator();
+        m.addSectionHeader ("Help & community");
         m.addItem ("Keyboard: Space / Right = next song, Left = previous, Return = start/stop, T = tap", false, false, nullptr);
-        m.addItem ("About BR41NROD " + juce::String (JUCE_APPLICATION_VERSION_STRING) + " " + juce::String::fromUTF8 ("· SWTD AUDIO"), false, false, nullptr);
+        m.addItem (juce::String::fromUTF8 ("Bugs & ideas: Discord"), [] { juce::URL ("https://discord.gg/38wPnGZb7").launchInDefaultBrowser(); });
+        m.addItem (juce::String::fromUTF8 ("Support BR41NROD on Ko-fi ♥"), [] { juce::URL ("https://ko-fi.com/swtdr34mz").launchInDefaultBrowser(); });
+        m.addItem (juce::String::fromUTF8 ("Updates & manual"), [] { juce::URL ("https://github.com/swtdr34mz-afk/BR41NROD/releases").launchInDefaultBrowser(); });
+        m.addItem ("About BR41NROD " + juce::String (JUCE_APPLICATION_VERSION_STRING) + " " + juce::String::fromUTF8 ("· SWTD AUDIO · free, no tracking"), false, false, nullptr);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton));
+    }
+
+    void MainComponent::updateRecButton()
+    {
+        const bool on = core.recorder.isEnabled(), taking = core.recorder.isTaking();
+        const bool blink = taking && (juce::Time::getMillisecondCounter() / 600) % 2 == 0;
+        recButton.setButtonText (on ? juce::String::fromUTF8 (taking ? (blink ? "● REC" : "○ REC") : "● REC") : juce::String ("REC"));
+        recButton.getProperties().set ("edge", on ? juce::Colour (0xff6b2a2a).toString() : border.toString());
+        recButton.setColour (juce::TextButton::buttonColourId, on ? juce::Colour (0xff1c0e0e) : well);
+        recButton.setColour (juce::TextButton::textColourOffId, on ? (taking ? danger : dangerSoft.withAlpha (0.7f)) : label);
+        recButton.setTooltip (on ? (taking ? "Recording this song as MIDI. Click to stop the show recorder." : "Show recorder is armed: it starts with the first note. Click to turn off.")
+                                 : "Show recorder is off. Click to record every song you play as a MIDI file.");
     }
 
     bool MainComponent::keyPressed (const juce::KeyPress& k)
@@ -135,7 +169,7 @@ namespace swtd::br41nrod
 
     void MainComponent::mouseUp (const juce::MouseEvent& e)
     {
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < numTabs; ++i)
             if (tabAreas[(size_t) i].contains (e.getPosition())) { showTab ((Tab) i); return; }
     }
 
@@ -161,6 +195,13 @@ namespace swtd::br41nrod
             {
                 if (once (1, 0.5)) core.startStop();
             }
+            else if (demoScene == "soundcheck")
+            {
+                if (once (1, 0.5)) core.startStop();
+                if (once (2, 1.5)) soundcheck.check.runAll();
+                if (once (3, 4.2)) soundcheck.check.setHeard (0, true);
+                if (once (4, 6.0)) soundcheck.check.setHeard (2, true);
+            }
         }
        #endif
         if (isShowing() && ! hasKeyboardFocus (true) && juce::Component::getCurrentlyModalComponent() == nullptr
@@ -168,7 +209,9 @@ namespace swtd::br41nrod
             grabKeyboardFocus();
         keepKeysForApp (*this);   // pages add rows and tiles at runtime
         if (noticeUntil > 0 && nowMs() > noticeUntil) { notice.clear(); noticeUntil = 0; }
+        updateRecButton();
         repaint (headerArea);
+        repaint (navArea);
     }
 
     void MainComponent::resized()
@@ -177,7 +220,7 @@ namespace swtd::br41nrod
         headerArea = r.removeFromTop (72);
         navArea = r.removeFromTop (42);
         contentArea = r;
-        for (auto* p : std::initializer_list<juce::Component*> { &rig, &zones, &monitor }) p->setBounds (contentArea);
+        for (auto* p : std::initializer_list<juce::Component*> { &rig, &zones, &soundcheck, &monitor }) p->setBounds (contentArea);
         stage.setBounds (getLocalBounds());
 
         auto h = headerArea.reduced (16, 17);
@@ -186,16 +229,18 @@ namespace swtd::br41nrod
         stageButton.setBounds (h.removeFromRight (128));
         h.removeFromRight (8);
         menuButton.setBounds (h.removeFromRight (70));
+        h.removeFromRight (8);
+        recButton.setBounds (h.removeFromRight (70));
 
         // header boxes
-        auto boxes = headerArea.withTrimmedLeft (260).withTrimmedRight (330);
-        songBox = boxes.removeFromLeft (juce::jmin (260, boxes.getWidth() / 2));
+        auto boxes = headerArea.withTrimmedLeft (260).withTrimmedRight (408);
+        songBox = boxes.removeFromLeft (juce::jlimit (120, 260, boxes.getWidth() - 340));
         clockBox = boxes.removeFromLeft (190);
         rigBox = boxes.removeFromLeft (150);
 
         auto t = navArea.reduced (16, 0);
-        const char* names[] = { "Rig", "Zones", "Monitor" };
-        for (int i = 0; i < 3; ++i)
+        const char* names[] = { "Rig", "Zones", "Soundcheck", "Monitor" };
+        for (int i = 0; i < numTabs; ++i)
         {
             const int w = juce::String (names[i]).length() * 9 + 30;
             tabAreas[(size_t) i] = t.removeFromLeft (w);
@@ -281,25 +326,14 @@ namespace swtd::br41nrod
             g.drawText (juce::String (online) + " / " + juce::String (total) + " online", b.withTrimmedLeft (18), juce::Justification::centredLeft);
         }
 
-        // notice / learn hint between the boxes and the buttons
-        {
-            auto n = headerArea.withLeft (rigBox.getRight() + 16).withRight (menuButton.getX() - 16);
-            juce::String msg = core.isLearning() ? juce::String::fromUTF8 ("Learning… press a key, pad or knob") : notice;
-            if (msg.isNotEmpty() && n.getWidth() > 60)
-            {
-                g.setColour (core.isLearning() ? warn : goodSoft);
-                g.setFont (fonts::ui (12.5f));
-                g.drawFittedText (msg, n, juce::Justification::centredRight, 2);
-            }
-        }
 
         // tabs
         g.setColour (chrome);
         g.fillRect (navArea);
         g.setColour (border);
         g.fillRect (navArea.withTop (navArea.getBottom() - 1));
-        const char* names[] = { "Rig", "Zones", "Monitor" };
-        for (int i = 0; i < 3; ++i)
+        const char* names[] = { "Rig", "Zones", "Soundcheck", "Monitor" };
+        for (int i = 0; i < numTabs; ++i)
         {
             const bool active = (int) tab == i;
             auto a = tabAreas[(size_t) i];
@@ -308,13 +342,22 @@ namespace swtd::br41nrod
             g.drawText (names[i], a, juce::Justification::centred);
             if (active) { g.setColour (good); g.fillRect (a.removeFromBottom (2).reduced (8, 0)); }
         }
-        const int held = core.heldNoteWarnings();
-        if (held > 0)
+        // right side of the tab bar: learn hint, notices, held notes, phone
         {
-            g.setColour (warn);
-            g.setFont (fonts::ui (12.0f));
-            g.drawText (juce::String (held) + (held == 1 ? " held note" : " held notes") + " (see Monitor)",
-                        navArea.reduced (16, 0), juce::Justification::centredRight);
+            auto n = navArea.reduced (16, 0).withLeft (tabAreas.back().getRight() + 24);
+            const int held = core.heldNoteWarnings();
+            const int phones = core.isPhoneRemoteOn() ? core.remote.connectedPhones() : 0;
+            juce::String msg; juce::Colour c = goodSoft;
+            if (core.isLearning()) { msg = juce::String::fromUTF8 ("Learning… press a key, pad or knob"); c = warn; }
+            else if (notice.isNotEmpty()) msg = notice;
+            else if (held > 0) { msg = juce::String (held) + (held == 1 ? " held note" : " held notes") + " (see Monitor)"; c = warn; }
+            else if (phones > 0) { msg = juce::String::fromUTF8 ("● ") + juce::String (phones) + (phones == 1 ? " phone connected" : " phones connected"); c = label; }
+            if (msg.isNotEmpty())
+            {
+                g.setColour (c);
+                g.setFont (fonts::ui (12.5f));
+                g.drawText (msg, n, juce::Justification::centredRight, true);
+            }
         }
     }
 }

@@ -16,7 +16,7 @@ namespace swtd::br41nrod
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent (settings), true);
             setResizable (true, true);
-            setResizeLimits (980, 620, 10000, 10000);
+            setResizeLimits (1180, 620, 10000, 10000);
 
             const auto saved = settings.getValue ("windowState");
             if (saved.isEmpty() || ! restoreWindowStateFromString (saved))

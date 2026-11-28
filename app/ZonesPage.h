@@ -25,7 +25,8 @@ namespace swtd::br41nrod
         ZoneRow (AppCore&, int zoneIndex);
         void paint (juce::Graphics&) override;
         void resized() override;
-        static constexpr int height = 168;
+        static constexpr int height = 226;
+        void updateLed();
 
     private:
         Zone& zone();
@@ -40,6 +41,13 @@ namespace swtd::br41nrod
                 fixed { "Fixed vel", 0, 127, 0 };
         juce::TextButton learn { "Learn range" }, remove { juce::String::fromUTF8 ("✕") };
         juce::OwnedArray<juce::TextButton> passButtons;
+
+        // One-finger chords and arpeggiator
+        LabelledCombo chord { "Chord" }, arpMode { "Arpeggiator" }, arpRate { "Rate (synced)" };
+        Stepper octaves { "Octaves", 1, 4, 1 }, gate { "Gate", 5, 100, 50 };
+        juce::TextButton latch;
+        bool ledOn = false;
+        void updateArpEnablement();
     };
 
     class ControlRow : public juce::Component

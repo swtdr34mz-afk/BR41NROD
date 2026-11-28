@@ -1,6 +1,7 @@
 #include "AppCore.h"
 
 #include "Platform.h"
+#include "HttpLite.h"
 
 namespace swtd::br41nrod
 {
@@ -34,12 +35,24 @@ namespace swtd::br41nrod
         engine.setClockSendWhileStopped (session.clockWhileStopped);
         engine.setTempo (session.song().bpm);
         rebuildRouting();
+
+        recorder.songChanged (session.currentSong, session.song().name, session.song().bpm);
+        recorder.setEnabled (settings.getBoolValue ("recordShow", true));
+        recorder.onSaved = [this] (const juce::File& f)
+        {
+            if (onNotice) onNotice ("Recorded: " + f.getFileName());
+        };
+
+        remote.onCommand = [this] (const juce::String& a, double v) { handleRemote (a, v); };
+        if (settings.getBoolValue ("phoneRemote", false)) setPhoneRemote (true);
         startTimerHz (30);
     }
 
     AppCore::~AppCore()
     {
         stopTimer();
+        remote.stop();
+        recorder.finish();
         session.save (sessionFile());
         platform::setKeepAwake (false);
     }
@@ -63,9 +76,11 @@ namespace swtd::br41nrod
     {
         RouteTable t;
         const auto& song = session.song();
+        std::array<bool, ArpBank::numSlots> arpInUse {};
 
-        for (const auto& z : song.zones)
+        for (size_t zi = 0; zi < song.zones.size(); ++zi)
         {
+            const auto& z = song.zones[zi];
             Route r;
             r.srcPort = z.srcPort.isEmpty() ? -1 : engine.findPortByName (z.srcPort, true);
             if (z.srcPort.isNotEmpty() && r.srcPort < 0) continue;   // that controller is not here
@@ -77,6 +92,16 @@ namespace swtd::br41nrod
             r.passMask = z.passMask;
             r.numCcMaps = (int) std::min<size_t> (z.ccMaps.size(), r.ccMaps.size());
             for (int i = 0; i < r.numCcMaps; ++i) r.ccMaps[(size_t) i] = z.ccMaps[(size_t) i];
+            r.chord = z.chord;
+            if (z.arp.mode != ArpMode::off && zi < (size_t) ArpBank::numSlots)
+            {
+                // The arp needs a fixed channel: the zone's, else the device's own channel.
+                int ch = z.dstChannel;
+                if (ch == 0) if (auto* d = session.findDevice (z.dstPort)) ch = d->channel;
+                r.arpSlot = (int) zi;
+                arpInUse[zi] = true;
+                engine.configureArp ((int) zi, z.arp, r.dstPort, juce::jlimit (1, 16, ch == 0 ? 1 : ch) - 1);
+            }
             t.routes.push_back (r);
         }
 
@@ -95,6 +120,7 @@ namespace swtd::br41nrod
             t.blocked.push_back (tr);
         }
         engine.setRouteTable (std::move (t));
+        engine.disableArpsExcept (arpInUse);
 
         std::vector<MidiEngine::ClockDestination> dests;
         for (const auto& d : session.devices)
@@ -119,6 +145,7 @@ namespace swtd::br41nrod
         session.currentSong = index;
         const auto& song = session.song();
 
+        recorder.songChanged (index, song.name, song.bpm);
         engine.setTempo (song.bpm);
 
         int sent = 0;
@@ -140,7 +167,86 @@ namespace swtd::br41nrod
         bpm = juce::jlimit (20.0, 300.0, bpm);
         session.song().bpm = bpm;
         engine.setTempo (bpm);
+        recorder.tempoChanged (bpm, nowMs());
         sessionChanged (false);
+    }
+
+    void AppCore::setPhoneRemote (bool on)
+    {
+        settings.setValue ("phoneRemote", on);
+        if (! on) { remote.stop(); sendChangeMessage(); return; }
+
+        auto key = settings.getValue ("remoteKey");
+        if (key.length() != 6) { key = RemoteServer::makeKey(); settings.setValue ("remoteKey", key); }
+        if (! remote.start (4141, key))
+        {
+            settings.setValue ("phoneRemote", false);
+            if (onNotice) onNotice ("Phone remote could not start: no free network port (4141-4150)");
+        }
+        else
+        {
+            remote.setState (remoteState());
+            if (remote.address().isEmpty() && onNotice)
+                onNotice ("Phone remote is on, but this computer is not on a network yet. Join a Wi-Fi or your phone's hotspot.");
+        }
+        sendChangeMessage();
+    }
+
+    void AppCore::newPhoneKey()
+    {
+        settings.setValue ("remoteKey", RemoteServer::makeKey());
+        if (remote.isRunning()) setPhoneRemote (true);
+        if (onNotice) onNotice ("New phone link created. Phones need to scan the new QR code.");
+    }
+
+    void AppCore::handleRemote (const juce::String& a, double v)
+    {
+        if (a == "next") nextSong();
+        else if (a == "prev") previousSong();
+        else if (a == "startstop") startStop();
+        else if (a == "tap") tapTempo();
+        else if (a == "bpm") setSongTempo (std::round ((engine.getTempo() + juce::jlimit (-10.0, 10.0, v)) * 10.0) / 10.0);
+        else if (a == "nudge") engine.nudgeClock (juce::jlimit (-50.0, 50.0, v));
+        else if (a == "panic") { panic(); if (onNotice) onNotice ("Panic from the phone remote"); }
+        else if (a == "song") selectSong ((int) v);
+        remote.setState (remoteState());
+        sendChangeMessage();
+    }
+
+    juce::String AppCore::remoteState() const
+    {
+        auto q = [] (const juce::String& t) { return "\"" + juce::String (jsonEscape (t.toStdString())) + "\""; };
+        const auto ticks = engine.ticksSinceStart();
+        const auto bb = barBeatFromTicks (ticks);
+        const int i = session.currentSong;
+        juce::String songs;
+        for (size_t k = 0; k < session.songs.size(); ++k) songs << (k ? "," : "") << q (session.songs[k].name);
+        juce::String lost;
+        auto lostList = lostDevices();
+       #if BR41NROD_SELFTEST
+        for (const auto& d : demoLost) lostList.push_back (d);
+       #endif
+        for (size_t k = 0; k < lostList.size(); ++k) lost << (k ? "," : "") << q (lostList[k]);
+
+        juce::String j;
+        j << "{\"song\":" << q (session.song().name)
+          << ",\"index\":" << i << ",\"count\":" << (int) session.songs.size()
+          << ",\"next\":" << (i + 1 < (int) session.songs.size() ? q (session.songs[(size_t) i + 1].name) : juce::String ("\"\""))
+          << ",\"bpm\":" << juce::String (engine.getTempo(), 1)
+          << ",\"running\":" << (engine.isTransportRunning() ? "true" : "false")
+          << ",\"beat\":" << (ticks >= 0 ? bb.beat : 0) << ",\"bar\":" << (ticks >= 0 ? (int) bb.bar : 0)
+          << ",\"rec\":" << (recorder.isTaking() ? "true" : "false")
+          << ",\"lost\":[" << lost << "],\"songs\":[" << songs << "]}";
+        return j;
+    }
+
+    void AppCore::setRecording (bool b)
+    {
+        recorder.setEnabled (b);
+        settings.setValue ("recordShow", b);
+        if (onNotice) onNotice (b ? "Show recorder on: every song you play is saved as a MIDI file"
+                                  : "Show recorder off");
+        sendChangeMessage();
     }
 
     void AppCore::tapTempo()
@@ -347,9 +453,14 @@ namespace swtd::br41nrod
                 if (type == 0xB0 && e.size >= 3 && (e.bytes[1] == 123 || e.bytes[1] == 120)) keysDown.fill (0);
             }
             handleLiveControls (e);
+            if (recorder.isEnabled() && e.isChannelMessage())
+                recorder.feed (e, portName (e.port), engine.barStartBefore (e.timeMs));
         }
+        recorder.tick (now);
 
         if (onEvents) onEvents (incoming);
+        for (auto& listener : eventTaps) listener (incoming);
+        if (remote.isRunning() && --remoteCountdown <= 0) { remoteCountdown = 3; remote.setState (remoteState()); }
         ports = engine.getPorts();
        #if BR41NROD_SELFTEST
         if (demo) demoPatchPorts();

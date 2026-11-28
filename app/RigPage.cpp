@@ -1,5 +1,7 @@
 #include "RigPage.h"
 
+#include "qrcodegen.hpp"
+
 #include "Platform.h"
 
 namespace swtd::br41nrod
@@ -160,6 +162,7 @@ namespace swtd::br41nrod
 
     RigPage::RigPage (AppCore& c) : core (c)
     {
+        addAndMakeVisible (phone);
         songs.setRowHeight (36);
         songs.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
         songs.setOutlineThickness (0);
@@ -293,6 +296,7 @@ namespace swtd::br41nrod
            #endif
         }
         for (auto* t : tiles) t->repaint();
+        if (batteryCountdown % 10 == 0) phone.refresh();
         repaint (clockArea);
         repaint (safetyInfo);
     }
@@ -376,10 +380,13 @@ namespace swtd::br41nrod
         auto c = clockArea;
         safetyArea = c.removeFromBottom (170);
         c.removeFromBottom (16);
+        const bool roomy = c.getHeight() >= 300 + 16 + PhonePanel::fullHeight;
+        phone.setBounds (c.removeFromBottom (roomy ? PhonePanel::fullHeight : PhonePanel::compactHeight));
+        c.removeFromBottom (16);
         clockArea = c;
         auto ci = c.reduced (14);
         ci.removeFromTop (22);
-        bpmArea = ci.removeFromTop (76);
+        bpmArea = ci.removeFromTop (juce::jlimit (52, 76, ci.getHeight() - 236));
         ci.removeFromTop (8);
         beatArea = ci.removeFromTop (14);
         ci.removeFromTop (12);
@@ -473,5 +480,175 @@ namespace swtd::br41nrod
         line ("Battery", batteryText, ! batteryText.contains ("on battery"));
         line ("Devices reconnect", "automatic", true);
         line ("Stage mode lock", "hold L", true);
+    }
+
+    // ==========================================================================================
+    // Phone remote
+
+    void QrView::setText (const juce::String& t)
+    {
+        if (t == text) return;
+        text = t;
+        modules.clear();
+        if (text.isNotEmpty())
+        {
+            try
+            {
+                const auto qr = qrcodegen::QrCode::encodeText (text.toRawUTF8(), qrcodegen::QrCode::Ecc::MEDIUM);
+                const int n = qr.getSize();
+                modules.assign ((size_t) n, std::vector<bool> ((size_t) n, false));
+                for (int y = 0; y < n; ++y)
+                    for (int x = 0; x < n; ++x)
+                        modules[(size_t) y][(size_t) x] = qr.getModule (x, y);
+            }
+            catch (...) { modules.clear(); }
+        }
+        repaint();
+    }
+
+    void QrView::paint (juce::Graphics& g)
+    {
+        auto r = getLocalBounds().toFloat();
+        const float side = juce::jmin (r.getWidth(), r.getHeight());
+        auto card = r.withSizeKeepingCentre (side, side);
+        if (modules.empty())
+        {
+            g.setColour (inset);
+            g.fillRoundedRectangle (card, 5.0f);
+            g.setColour (border);
+            g.drawRoundedRectangle (card.reduced (0.5f), 5.0f, 1.0f);
+            g.setColour (textOff);
+            g.setFont (fonts::ui (11.0f));
+            g.drawFittedText ("QR code appears when the remote is on", card.reduced (8).toNearestInt(), juce::Justification::centred, 3);
+            return;
+        }
+        g.setColour (juce::Colour (0xffe9ecef));
+        g.fillRoundedRectangle (card, 5.0f);
+        const int n = (int) modules.size();
+        const float quiet = 2.0f;                       // quiet zone in modules
+        const float m = side / ((float) n + 2.0f * quiet);
+        g.setColour (juce::Colour (0xff0a0b0c));
+        for (int y = 0; y < n; ++y)
+            for (int x = 0; x < n; ++x)
+                if (modules[(size_t) y][(size_t) x])
+                    g.fillRect (juce::Rectangle<float> (card.getX() + (quiet + (float) x) * m, card.getY() + (quiet + (float) y) * m, m + 0.35f, m + 0.35f));
+    }
+
+    PhonePanel::PhonePanel (AppCore& c) : core (c)
+    {
+        styleToggle (toggle, "Phone remote");
+        toggle.setTooltip ("Control BR41NROD from your phone: same Wi-Fi, scan the code, done. Nothing to install.");
+        toggle.onClick = [this] { core.setPhoneRemote (toggle.getToggleState()); refresh(); };
+        addAndMakeVisible (toggle);
+        qr.setTooltip ("Click for a bigger code");
+        qr.onClick = [this] { if (core.isPhoneRemoteOn()) showBigQr(); };
+        addAndMakeVisible (qr);
+        bigQr.onClick = [this] { showBigQr(); };
+        addChildComponent (bigQr);
+        refresh();
+    }
+
+    void PhonePanel::refresh()
+    {
+        toggle.setToggleState (core.isPhoneRemoteOn(), juce::dontSendNotification);
+        shownUrl = core.remote.url();
+        qr.setText (shownUrl);
+        qr.setVisible (getHeight() >= fullHeight);
+        bigQr.setVisible (getHeight() < fullHeight && shownUrl.isNotEmpty());
+        repaint();
+    }
+
+    void PhonePanel::resized()
+    {
+        auto r = getLocalBounds().reduced (14);
+        r.removeFromTop (24);
+        if (getHeight() >= fullHeight)
+        {
+            qr.setBounds (r.removeFromLeft (r.getHeight()));
+            r.removeFromLeft (12);
+            toggle.setBounds (r.removeFromTop (30));
+        }
+        else
+        {
+            toggle.setBounds (r.removeFromLeft (r.getWidth() / 2 - 4).withHeight (30));
+            r.removeFromLeft (8);
+            bigQr.setBounds (r.withHeight (30));
+        }
+        qr.setVisible (getHeight() >= fullHeight);
+        bigQr.setVisible (getHeight() < fullHeight && shownUrl.isNotEmpty());
+    }
+
+    void PhonePanel::paint (juce::Graphics& g)
+    {
+        drawPanel (g, getLocalBounds().toFloat());
+        drawLabel (g, "Phone remote " + juce::String::fromUTF8 ("· same Wi-Fi"), getLocalBounds().reduced (14).removeFromTop (18));
+
+        const bool on = core.isPhoneRemoteOn();
+        const int phones = on ? core.remote.connectedPhones() : 0;
+        const bool full = getHeight() >= fullHeight;
+        if (! full && bigQr.isVisible())
+        {
+            drawLed (g, { (float) getWidth() - 22.0f, 21.0f }, 7.0f, good, phones > 0);
+            return;
+        }
+        auto t = full ? getLocalBounds().reduced (14).withTrimmedTop (24 + 30 + 8).withTrimmedLeft (qr.getRight() - 2)
+                      : getLocalBounds().reduced (14).withTrimmedTop (24).withTrimmedLeft (toggle.getRight() - 2);
+
+        g.setFont (fonts::ui (12.0f));
+        if (! on)
+        {
+            g.setColour (textMuted);
+            g.drawFittedText (full ? "Turn on, then scan the code with your phone camera: next song, start/stop, tap, panic."
+                                   : "Big buttons on your phone",
+                              t, juce::Justification::topLeft, full ? 5 : 2);
+            return;
+        }
+        if (shownUrl.isEmpty())
+        {
+            g.setColour (warn);
+            g.drawFittedText ("Not on a network. Join a Wi-Fi or your phone's hotspot.", t, juce::Justification::topLeft, 4);
+            return;
+        }
+        drawLed (g, { (float) t.getX() + 4.0f, (float) t.getY() + 8.0f }, 7.0f, good, phones > 0);
+        g.setColour (phones > 0 ? goodSoft : textMuted);
+        g.drawText (phones > 0 ? juce::String (phones) + (phones == 1 ? " phone connected" : " phones connected") : juce::String ("Waiting for a phone"),
+                    t.removeFromTop (16).withTrimmedLeft (14), juce::Justification::centredLeft, true);
+        if (! full) return;
+        t.removeFromTop (6);
+        g.setColour (label);
+        g.setFont (fonts::mono (10.5f));
+        g.drawFittedText (shownUrl.fromFirstOccurrenceOf ("//", false, false).upToFirstOccurrenceOf ("/", false, false),
+                          t.removeFromTop (16), juce::Justification::centredLeft, 1);
+        g.setFont (fonts::ui (11.0f));
+        g.setColour (textOff);
+        g.drawFittedText ("Firewall asks once: allow on private networks.", t.removeFromTop (30), juce::Justification::topLeft, 2);
+    }
+
+    void PhonePanel::showBigQr()
+    {
+        struct Big : juce::Component
+        {
+            explicit Big (const juce::String& url) : link (url)
+            {
+                qr.setText (url);
+                addAndMakeVisible (qr);
+                setSize (360, 420);
+            }
+            void resized() override { qr.setBounds (getLocalBounds().reduced (20).withTrimmedBottom (60)); }
+            void paint (juce::Graphics& g) override
+            {
+                g.fillAll (panel);
+                auto b = getLocalBounds().reduced (20).removeFromBottom (54);
+                g.setColour (text);
+                g.setFont (fonts::ui (14.0f, true));
+                g.drawText ("Scan with your phone camera", b.removeFromTop (22), juce::Justification::centred);
+                g.setColour (label);
+                g.setFont (fonts::mono (11.0f));
+                g.drawText (link, b, juce::Justification::centred, true);
+            }
+            QrView qr;
+            juce::String link;
+        };
+        juce::CallOutBox::launchAsynchronously (std::make_unique<Big> (shownUrl), qr.getScreenBounds(), nullptr);
     }
 }

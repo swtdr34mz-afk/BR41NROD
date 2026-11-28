@@ -1,6 +1,6 @@
 cmake_minimum_required (VERSION 3.22)
 
-project (BR41NROD VERSION 0.2.0 LANGUAGES C CXX)
+project (BR41NROD VERSION 1.0.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,10 @@ add_library (br41nrod_core STATIC
     core/Describe.cpp
     core/Analyzers.cpp
     core/Routing.cpp
-    core/Clock.cpp)
+    core/Clock.cpp
+    core/Arp.cpp
+    core/MidiFile.cpp
+    core/HttpLite.cpp)
 target_include_directories (br41nrod_core PUBLIC core)
 target_compile_features (br41nrod_core PUBLIC cxx_std_20)
 
@@ -57,7 +60,8 @@ juce_add_gui_app (BR41NROD
     VERSION ${PROJECT_VERSION}
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.png"
     NEEDS_CURL FALSE
-    NEEDS_WEB_BROWSER FALSE)
+    NEEDS_WEB_BROWSER FALSE
+    PLIST_TO_MERGE "<plist><dict><key>NSLocalNetworkUsageDescription</key><string>The phone remote lets your phone control BR41NROD over your Wi-Fi.</string></dict></plist>")
 
 target_sources (BR41NROD PRIVATE
     app/Main.cpp
@@ -68,11 +72,18 @@ target_sources (BR41NROD PRIVATE
     app/MonitorParts.cpp
     app/Platform.cpp
     app/RigPage.cpp
+    app/RemoteServer.cpp
     app/Session.cpp
+    app/Soundcheck.cpp
+    app/SoundcheckPage.cpp
+    third_party/qrcodegen/qrcodegen.cpp
+    app/ShowRecorder.cpp
     app/StageView.cpp
     app/ZonesPage.cpp)
 
-target_include_directories (BR41NROD PRIVATE app swtd-core)
+juce_add_binary_data (BR41NROD_Web SOURCES app/RemotePage.html)
+
+target_include_directories (BR41NROD PRIVATE app swtd-core third_party/qrcodegen)
 
 target_compile_definitions (BR41NROD PRIVATE
     JUCE_WEB_BROWSER=0
@@ -89,6 +100,7 @@ endif()
 target_link_libraries (BR41NROD
     PRIVATE
         br41nrod_core
+        BR41NROD_Web
         juce::juce_audio_basics
         juce::juce_audio_devices
         juce::juce_events

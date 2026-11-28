@@ -117,7 +117,10 @@ namespace swtd::br41nrod
         g.setColour (dim);
         g.setFont (stageFont (14.0f, false));
         g.drawText (locked ? "Hold L for 2 s to unlock" : "Hold L for 2 s to lock", t.removeFromLeft (240), juce::Justification::centredLeft);
-        juce::String status = now.formatted ("%H:%M");
+        juce::String status;
+        if (core.recorder.isTaking()) status << juce::String::fromUTF8 ("● REC    ");
+        if (core.isPhoneRemoteOn() && core.remote.connectedPhones() > 0) status << "Phone    ";
+        status << now.formatted ("%H:%M");
         if (batteryText.isNotEmpty()) status << "    " << batteryText;
         status << (core.session.keepAwake ? juce::String::fromUTF8 ("    Awake ✓") : juce::String ("    Sleep allowed"));
         g.setFont (swtd::fonts::mono (14.0f));
