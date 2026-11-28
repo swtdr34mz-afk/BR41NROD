@@ -19,9 +19,15 @@ namespace swtd::br41nrod
                 "BR41NROD started with an empty setlist. A copy of the old file was kept next to it.\n\n" + error);
         }
 
+       #if BR41NROD_SELFTEST
+        demo = juce::SystemStats::getEnvironmentVariable ("BR41NROD_DEMO", {}).isNotEmpty();
+       #endif
         engine.onPortsChanged = [this] { portsChanged(); };
         engine.refreshPorts();
         ports = engine.getPorts();
+       #if BR41NROD_SELFTEST
+        if (demo) demoPatchPorts();
+       #endif
         for (const auto& p : ports) if (p.online && ! p.isInput) seenOnline.insert (p.name);
 
         setKeepAwake (session.keepAwake);
@@ -236,30 +242,65 @@ namespace swtd::br41nrod
     }
 
    #if BR41NROD_SELFTEST
-    // Test builds only: synthetic traffic so the UI can be checked on a machine without MIDI hardware.
+    // Test builds only: a short musical loop on the simulated KeyStep (port 60), D minor,
+    // so pressed keys, zones and activity LEDs move like in a real set.
+    namespace
+    {
+        constexpr uint16_t demoKeyStep = 60;
+        struct Step { double at; uint8_t note, vel; double len; };
+        const Step loop[] = {
+            { 0.0, 38, 90, 2.3 }, { 0.0, 62, 70, 0.55 }, { 0.6, 65, 74, 0.55 }, { 1.2, 69, 78, 0.55 }, { 1.8, 74, 112, 0.9 },
+            { 2.4, 46, 88, 2.3 }, { 2.4, 70, 72, 0.55 }, { 3.0, 69, 70, 0.55 }, { 3.6, 65, 76, 0.55 }, { 4.2, 77, 118, 0.9 },
+            { 4.8, 41, 90, 2.3 }, { 4.8, 69, 70, 0.55 }, { 5.4, 72, 74, 0.55 }, { 6.0, 76, 80, 0.55 }, { 6.6, 81, 116, 0.9 },
+            { 7.2, 45, 92, 2.3 }, { 7.2, 73, 72, 0.55 }, { 7.8, 76, 74, 0.55 }, { 8.4, 69, 78, 0.55 }, { 9.0, 64, 70, 0.9 } };
+        constexpr double loopLen = 9.6;
+    }
+
     static void selfTestFeed (std::vector<MidiEvent>& out, double now)
     {
-        static double next = 0; static int step = 0;
-        if (next <= 0.0) next = now;
-        while (next < now)
+        static double start = 0, last = 0;
+        if (start <= 0.0) { start = now; last = now; }
+        auto emit = [&] (double tAbs, uint8_t st, uint8_t d1, uint8_t d2)
         {
-            const int i = step++;
-            std::vector<uint8_t> b;
-            switch (i % 9)
+            if (tAbs > last && tAbs <= now)
             {
-                case 0: b = { 0x90, (uint8_t) (64 + (i / 9) % 5), 100 }; break;
-                case 1: b = { 0xB0, 1, (uint8_t) ((i * 7) % 128) }; break;
-                case 2: b = { 0x80, (uint8_t) (64 + (i / 9) % 5), 0 }; break;
-                case 3: b = { 0x90, 43, 110 }; break;
-                case 4: b = { 0x80, 43, 0 }; break;
-                case 5: b = { 0xE0, 0x00, 0x48 }; break;
-                case 6: b = { 0x99, 36, 127 }; break;
-                case 7: b = { 0x89, 36, 0 }; break;
-                default: b = { 0x90, 76, 120 }; break;   // stays down: shows a pressed key and a held-note warning
+                const uint8_t b[3] = { st, d1, d2 };
+                out.push_back (MidiEvent::make (tAbs, demoKeyStep, b, 3));
             }
-            out.push_back (MidiEvent::make (next, 0, b.data(), (uint32_t) b.size()));
-            next += 90.0;
+        };
+        const int firstCycle = (int) std::floor ((last - start) / (loopLen * 1000.0)) - 1;
+        const int lastCycle = (int) std::floor ((now - start) / (loopLen * 1000.0));
+        for (int c = juce::jmax (0, firstCycle); c <= lastCycle; ++c)
+        {
+            const double base = start + c * loopLen * 1000.0;
+            for (const auto& st : loop)
+            {
+                emit (base + st.at * 1000.0, 0x90, st.note, st.vel);
+                emit (base + (st.at + st.len) * 1000.0, 0x80, st.note, 0);
+            }
+            for (int k = 0; k < 24; ++k)   // slow mod-wheel swell
+                emit (base + 4800.0 + k * 100.0, 0xB0, 1, (uint8_t) (k < 12 ? k * 9 : (23 - k) * 9));
         }
+        std::stable_sort (out.begin(), out.end(), [] (const MidiEvent& x, const MidiEvent& y) { return x.timeMs < y.timeMs; });
+        last = now;
+    }
+
+    void AppCore::demoPatchPorts()
+    {
+        auto add = [this] (int index, const juce::String& name, bool isInput)
+        {
+            MidiEngine::PortView v;
+            v.index = index; v.name = name; v.identifier = "demo-" + name; v.isInput = isInput;
+            v.online = v.open = demoLost.count (name) == 0;
+            v.enabled = true;
+            v.lastActivityMs = demoActivity[name];
+            ports.push_back (v);
+        };
+        add (demoKeyStep, "KeyStep 37", true);
+        add (61, "FM-1", false);
+        add (62, "MPC XL", false);
+        add (63, "Digitakt II", false);
+        for (auto n : { "FM-1", "MPC XL", "Digitakt II" }) seenOnline.insert (n);
     }
    #endif
 
@@ -269,7 +310,23 @@ namespace swtd::br41nrod
         std::vector<MidiEvent> incoming;
         engine.drain (incoming);
        #if BR41NROD_SELFTEST
-        selfTestFeed (incoming, now);
+        if (demo)
+        {
+            selfTestFeed (incoming, now);
+            for (const auto& e : incoming)
+            {
+                if (e.port != demoKeyStep) continue;
+                demoActivity["KeyStep 37"] = e.timeMs;
+                if ((e.status() & 0xF0) == 0x90 || (e.status() & 0xF0) == 0xB0)
+                    for (const auto& z : session.song().zones)
+                        if ((e.status() & 0xF0) == 0xB0 || (e.bytes[1] >= z.lowNote && e.bytes[1] <= z.highNote && e.bytes[2] >= z.velMin))
+                            if (demoLost.count (z.dstPort) == 0) demoActivity[z.dstPort] = e.timeMs;
+            }
+            const auto ticks = engine.ticksSinceStart();
+            if (ticks >= 0 && ticks % 24 < 3)
+                for (const auto& d : session.devices)
+                    if (d.clockOn && demoLost.count (d.portName) == 0) demoActivity[d.portName] = now;
+        }
        #endif
 
         for (const auto& e : incoming)
@@ -294,6 +351,9 @@ namespace swtd::br41nrod
 
         if (onEvents) onEvents (incoming);
         ports = engine.getPorts();
+       #if BR41NROD_SELFTEST
+        if (demo) demoPatchPorts();
+       #endif
 
         if (saveCountdown > 0 && --saveCountdown == 0)
         {

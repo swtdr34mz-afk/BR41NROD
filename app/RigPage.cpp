@@ -288,6 +288,9 @@ namespace swtd::br41nrod
             const auto b = platform::getBattery();
             batteryText = b.available ? juce::String (b.percent) + " %" + (b.onPower ? " · plugged in" : " · on battery")
                                       : (b.onPower ? juce::String ("Mains power") : juce::String::fromUTF8 ("—"));
+           #if BR41NROD_SELFTEST
+            if (core.demo) batteryText = "87 %" + juce::String::fromUTF8 (" · plugged in");   // simulated laptop for the demo
+           #endif
         }
         for (auto* t : tiles) t->repaint();
         repaint (clockArea);

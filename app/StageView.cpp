@@ -68,6 +68,9 @@ namespace swtd::br41nrod
             batteryCountdown = 300;
             const auto b = platform::getBattery();
             batteryText = b.available ? "Battery " + juce::String (b.percent) + " %" + (b.onPower ? " plugged" : "") : juce::String();
+           #if BR41NROD_SELFTEST
+            if (core.demo) batteryText = "Battery 87 % plugged";
+           #endif
         }
         start.text = core.engine.isTransportRunning() ? juce::String::fromUTF8 ("❚❚ RUNNING") : juce::String::fromUTF8 ("▶ START");
         repaint();

@@ -83,6 +83,10 @@ namespace swtd::br41nrod
                     "Your BR41NROD settings could not be read, so the defaults are used. A copy was kept next to the settings file.");
             }
 
+           #if BR41NROD_SELFTEST
+            if (auto scale = juce::SystemStats::getEnvironmentVariable ("BR41NROD_SCALE", {}).getFloatValue(); scale > 0.5f)
+                juce::Desktop::getInstance().setGlobalScaleFactor (scale);
+           #endif
             window = std::make_unique<MainWindow> (getApplicationName(), *settings);
         }
 

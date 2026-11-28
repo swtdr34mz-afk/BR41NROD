@@ -38,7 +38,12 @@ namespace swtd::br41nrod
         tab = (Tab) juce::jlimit (0, 2, settings.getIntValue ("tab", 0));
         showTab (tab);
        #if BR41NROD_SELFTEST
-        if (juce::SystemStats::getEnvironmentVariable ("BR41NROD_STAGE", {}).isNotEmpty()) setStageMode (true);
+        demoScene = juce::SystemStats::getEnvironmentVariable ("BR41NROD_DEMO", {});
+        demoStart = nowMs();
+        if (demoScene == "zones") showTab (Tab::zones);
+        else if (demoScene == "monitor") showTab (Tab::monitor);
+        else if (demoScene == "stage") setStageMode (true);
+        else if (demoScene.isNotEmpty()) showTab (Tab::rig);
        #endif
         setSize (1280, 820);
         startTimerHz (15);
@@ -136,6 +141,28 @@ namespace swtd::br41nrod
 
     void MainComponent::timerCallback()
     {
+       #if BR41NROD_SELFTEST
+        if (demoScene.isNotEmpty())
+        {
+            const double t = (nowMs() - demoStart) / 1000.0;
+            auto once = [this, t] (int step, double at) { if (t >= at && demoStep < step) { demoStep = step; return true; } return false; };
+            if (demoScene == "rig")
+            {
+                if (once (1, 2.0)) core.startStop();
+                if (once (2, 9.0)) core.nextSong();
+            }
+            else if (demoScene == "stage")
+            {
+                if (once (1, 1.0)) core.startStop();
+                if (once (2, 7.0)) { core.demoLost.insert ("MPC XL"); core.sendChangeMessage(); }
+                if (once (3, 13.0)) { core.demoLost.clear(); core.sendChangeMessage(); }
+            }
+            else if (demoScene == "monitor")
+            {
+                if (once (1, 0.5)) core.startStop();
+            }
+        }
+       #endif
         if (isShowing() && ! hasKeyboardFocus (true) && juce::Component::getCurrentlyModalComponent() == nullptr
             && juce::Process::isForegroundProcess())
             grabKeyboardFocus();

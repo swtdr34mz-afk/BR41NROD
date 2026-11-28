@@ -49,6 +49,11 @@ namespace swtd::br41nrod
         juce::Rectangle<int> headerArea, navArea, contentArea;
         std::array<juce::Rectangle<int>, 3> tabAreas;
         juce::Rectangle<int> songBox, clockBox, rigBox;
+       #if BR41NROD_SELFTEST
+        juce::String demoScene;
+        double demoStart = 0;
+        int demoStep = 0;
+       #endif
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
     };

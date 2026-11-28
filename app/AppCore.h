@@ -71,6 +71,14 @@ namespace swtd::br41nrod
         std::vector<juce::String> lostDevices() const;   // rig devices that dropped out during this session
         int heldNoteWarnings() const;
 
+       #if BR41NROD_SELFTEST
+        // Test builds only (never in releases): a simulated rig for screenshots and the promo video.
+        bool demo = false;
+        std::set<juce::String> demoLost;
+        std::map<juce::String, double> demoActivity;
+        void demoPatchPorts();
+       #endif
+
     private:
         void timerCallback() override;
         void rebuildRouting();
