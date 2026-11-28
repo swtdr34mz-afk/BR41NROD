@@ -2,7 +2,7 @@
 
 #include "Describe.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     juce::String actionName (Action a)
     {
@@ -58,7 +58,7 @@ namespace swtd::mididoc
     juce::var Session::toVar() const
     {
         auto root = obj();
-        set (root, "format", "swtd.mididoctor.session");
+        set (root, "format", "swtd.br41nrod.session");
         set (root, "version", 1);
         set (root, "setlistName", setlistName);
         set (root, "currentSong", currentSong);
@@ -198,7 +198,8 @@ namespace swtd::mididoc
         juce::var v;
         auto result = juce::JSON::parse (f.loadFileAsString(), v);
         if (result.failed()) { error = result.getErrorMessage(); return false; }
-        if (gets (v, "format") != "swtd.mididoctor.session") { error = "Not a MIDI Doctor setlist"; return false; }
+        const auto format = gets (v, "format");
+        if (format != "swtd.br41nrod.session" && format != "swtd.mididoctor.session") { error = "Not a BR41NROD setlist"; return false; }
         out = fromVar (v);
         return true;
     }

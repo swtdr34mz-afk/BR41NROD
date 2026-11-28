@@ -8,7 +8,7 @@
 #include <deque>
 #include <vector>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     // Tracks Note On without matching Note Off, per port, channel and note.
     class StuckNoteTracker

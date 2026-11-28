@@ -5,7 +5,7 @@
 #include "AppCore.h"
 #include "Widgets.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     class DeviceTile : public juce::Component
     {

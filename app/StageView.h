@@ -5,7 +5,7 @@
 #include "AppCore.h"
 #include "SwtdTheme.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     class BigButton : public juce::Component
     {

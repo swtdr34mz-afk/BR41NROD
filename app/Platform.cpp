@@ -49,7 +49,7 @@ namespace swtd::platform
     {
         if (on && assertion == kIOPMNullAssertionID)
             IOPMAssertionCreateWithName (kIOPMAssertionTypePreventUserIdleDisplaySleep, kIOPMAssertionLevelOn,
-                                         CFSTR ("MIDI Doctor live session"), &assertion);
+                                         CFSTR ("BR41NROD live session"), &assertion);
         else if (! on && assertion != kIOPMNullAssertionID)
         {
             IOPMAssertionRelease (assertion);

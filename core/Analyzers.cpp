@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     // ---------------- StuckNoteTracker ----------------
 

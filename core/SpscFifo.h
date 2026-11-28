@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <memory>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     template <typename T>
     class SpscFifo

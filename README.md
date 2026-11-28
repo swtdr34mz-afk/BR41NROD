@@ -1,7 +1,8 @@
-# MIDI Doctor · SWTD AUDIO
+# BR41NROD · SWTD AUDIO
 
-See what your MIDI gear really sends, find stuck notes and clock problems, and silence everything with one button.
-Free, offline, no account, no tracking. Windows and macOS.
+**The brain of your DAWless rig.** Your laptop becomes the MIDI hub of your live setup: setlist,
+program changes, master clock, keyboard splits and layers, and a stage mode you can read in the dark.
+Spoken "brainrod". Free, offline, no account, no tracking. Windows and macOS.
 
 **Status: Phase 4 (v0.2.0).** Built for DAWless setups: the laptop is the MIDI hub and the brain
 of your rig. Not yet tested with real hardware on Windows and macOS.
@@ -48,14 +49,14 @@ of your rig. Not yet tested with real hardware on Windows and macOS.
 ## Saving
 
 Setlist and settings are saved automatically next to the app settings
-(`MIDI Doctor Setlist.json`). Menu → Save setlist as… / Open setlist… to keep sets for different gigs.
+(`BR41NROD Setlist.json`). Menu → Save setlist as… / Open setlist… to keep sets for different gigs.
 
 ## First start
 
-- **macOS:** the app is not signed yet. Right-click *MIDI Doctor.app* → *Open* → *Open*. Only needed once.
+- **macOS:** the app is not signed yet. Right-click *BR41NROD.app* → *Open* → *Open*. Only needed once.
 - **Windows:** SmartScreen may warn about an unknown app. Click *More info* → *Run anyway*.
 - **Windows and port sharing:** on older Windows MIDI, a port that another app (e.g. your DAW) has open
-  cannot be opened a second time. MIDI Doctor then shows the port in red with "in use". Windows 11 with
+  cannot be opened a second time. BR41NROD then shows the port in red with "in use". Windows 11 with
   Windows MIDI Services removes this limit.
 
 ## Building

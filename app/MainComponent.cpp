@@ -1,6 +1,6 @@
 #include "MainComponent.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     using namespace swtd::colours;
 
@@ -37,8 +37,8 @@ namespace swtd::mididoc
         keepKeysForApp (*this);
         tab = (Tab) juce::jlimit (0, 2, settings.getIntValue ("tab", 0));
         showTab (tab);
-       #if MIDIDOC_SELFTEST
-        if (juce::SystemStats::getEnvironmentVariable ("MIDIDOC_STAGE", {}).isNotEmpty()) setStageMode (true);
+       #if BR41NROD_SELFTEST
+        if (juce::SystemStats::getEnvironmentVariable ("BR41NROD_STAGE", {}).isNotEmpty()) setStageMode (true);
        #endif
         setSize (1280, 820);
         startTimerHz (15);
@@ -87,7 +87,7 @@ namespace swtd::mididoc
         m.addItem (juce::String::fromUTF8 ("Save setlist as…"), [this]
         {
             chooser = std::make_unique<juce::FileChooser> ("Save setlist", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                                                           .getChildFile (core.session.setlistName + ".mididoctor.json"), "*.json");
+                                                           .getChildFile (core.session.setlistName + ".br41nrod.json"), "*.json");
             chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc)
             {
                 if (fc.getResult() != juce::File() && ! core.exportSetlist (fc.getResult()))
@@ -109,7 +109,7 @@ namespace swtd::mididoc
         m.addItem ("Monitor and note-name settings", [this] { monitor.showSettingsMenu (menuButton); });
         m.addSeparator();
         m.addItem ("Keyboard: Space / Right = next song, Left = previous, Return = start/stop, T = tap", false, false, nullptr);
-        m.addItem ("About MIDI Doctor " + juce::String (JUCE_APPLICATION_VERSION_STRING) + " " + juce::String::fromUTF8 ("· SWTD AUDIO"), false, false, nullptr);
+        m.addItem ("About BR41NROD " + juce::String (JUCE_APPLICATION_VERSION_STRING) + " " + juce::String::fromUTF8 ("· SWTD AUDIO"), false, false, nullptr);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton));
     }
 
@@ -201,10 +201,11 @@ namespace swtd::mididoc
         g.setColour (good);
         g.strokePath (pulse, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         brand.removeFromLeft (12);
-        drawLabel (g, "SWTD AUDIO", brand.removeFromTop (brand.getHeight() / 2).withTrimmedTop (8), juce::Justification::bottomLeft, swtd::colours::brand);
+        auto topLine = brand.removeFromTop (brand.getHeight() / 2).withTrimmedTop (8);
+        drawLabel (g, "SWTD AUDIO", topLine, juce::Justification::bottomLeft, swtd::colours::brand);
         g.setColour (text);
-        g.setFont (fonts::ui (18.0f, true).withExtraKerningFactor (0.12f));
-        g.drawText ("MIDI DOCTOR", brand.withTrimmedBottom (6), juce::Justification::topLeft);
+        g.setFont (fonts::ui (19.0f, true).withExtraKerningFactor (0.14f));
+        g.drawText ("BR41NROD", brand.withTrimmedBottom (6), juce::Justification::topLeft);
 
         // song
         {

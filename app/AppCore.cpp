@@ -2,7 +2,7 @@
 
 #include "Platform.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     static double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
 
@@ -16,7 +16,7 @@ namespace swtd::mididoc
         {
             sessionFile().copyFileTo (sessionFile().withFileExtension (".broken.json"));
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Setlist could not be read",
-                "MIDI Doctor started with an empty setlist. A copy of the old file was kept next to it.\n\n" + error);
+                "BR41NROD started with an empty setlist. A copy of the old file was kept next to it.\n\n" + error);
         }
 
         engine.onPortsChanged = [this] { portsChanged(); };
@@ -40,7 +40,7 @@ namespace swtd::mididoc
 
     juce::File AppCore::sessionFile() const
     {
-        return settings.getFile().getSiblingFile ("MIDI Doctor Setlist.json");
+        return settings.getFile().getSiblingFile ("BR41NROD Setlist.json");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -235,7 +235,7 @@ namespace swtd::mididoc
         }
     }
 
-   #if MIDIDOC_SELFTEST
+   #if BR41NROD_SELFTEST
     // Test builds only: synthetic traffic so the UI can be checked on a machine without MIDI hardware.
     static void selfTestFeed (std::vector<MidiEvent>& out, double now)
     {
@@ -268,7 +268,7 @@ namespace swtd::mididoc
         now = nowMs();
         std::vector<MidiEvent> incoming;
         engine.drain (incoming);
-       #if MIDIDOC_SELFTEST
+       #if BR41NROD_SELFTEST
         selfTestFeed (incoming, now);
        #endif
 

@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     static double clampBpm (double b) { return b < 20.0 ? 20.0 : (b > 300.0 ? 300.0 : b); }
 

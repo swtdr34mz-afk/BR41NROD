@@ -1,5 +1,5 @@
 #pragma once
-// SWTD AUDIO · MIDI DOCTOR
+// SWTD AUDIO · BR41NROD
 // One received (or sent) MIDI message, fixed size so it can travel through a
 // lock-free FIFO without allocating on the MIDI thread.
 
@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     enum class Direction : uint8_t { in, out };
 

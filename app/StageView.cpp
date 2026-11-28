@@ -2,7 +2,7 @@
 
 #include "Platform.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     static double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
 

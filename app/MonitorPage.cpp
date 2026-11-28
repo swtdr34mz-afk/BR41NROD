@@ -1,6 +1,6 @@
 #include "MonitorPage.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     using namespace swtd::colours;
 

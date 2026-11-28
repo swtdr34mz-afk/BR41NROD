@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     enum class MsgType : uint8_t
     {

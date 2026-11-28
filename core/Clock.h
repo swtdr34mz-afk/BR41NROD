@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <deque>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     class ClockTimeline
     {

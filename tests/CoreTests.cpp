@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-using namespace swtd::mididoc;
+using namespace swtd::br41nrod;
 
 static int failures = 0, checks = 0;
 #define CHECK(cond) do { ++checks; if (! (cond)) { ++failures; std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } } while (0)

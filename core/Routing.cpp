@@ -3,7 +3,7 @@
 #include <cmath>
 #include <thread>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     uint8_t applyVelocity (const Route& r, int v)
     {

@@ -14,7 +14,7 @@
 #include <map>
 #include <set>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     class AppCore : public juce::ChangeBroadcaster, private juce::Timer
     {

@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     constexpr int maxPorts = 64;
 

@@ -2,7 +2,7 @@
 
 #include "Platform.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     using namespace swtd::colours;
 
@@ -235,7 +235,7 @@ namespace swtd::mididoc
 
         styleToggle (keepAwake, "Keep laptop awake");
         keepAwake.setToggleState (core.session.keepAwake, juce::dontSendNotification);
-        keepAwake.setTooltip ("No sleep and no screen saver while MIDI Doctor is open");
+        keepAwake.setTooltip ("No sleep and no screen saver while BR41NROD is open");
         keepAwake.onClick = [this] { core.setKeepAwake (keepAwake.getToggleState()); core.sessionChanged (false); };
         addAndMakeVisible (keepAwake);
 

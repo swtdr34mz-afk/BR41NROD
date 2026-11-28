@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     class EventLog
     {

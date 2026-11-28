@@ -1,6 +1,6 @@
 #include "ZonesPage.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     using namespace swtd::colours;
 
@@ -339,7 +339,7 @@ namespace swtd::mididoc
         param.onChange = [this] { core.session.controls[(size_t) index].param = param.getText(); core.sessionChanged (false); };
         styleToggle (block, "Block");
         block.setToggleState (ctl.block, juce::dontSendNotification);
-        block.setTooltip ("On: the pad or key only controls MIDI Doctor and plays no sound. Off: it does both.");
+        block.setTooltip ("On: the pad or key only controls BR41NROD and plays no sound. Off: it does both.");
         block.onClick = [this] { core.session.controls[(size_t) index].block = block.getToggleState(); core.sessionChanged (true); };
 
         remove.onClick = [this]
@@ -517,7 +517,7 @@ namespace swtd::mididoc
         ct.removeFromTop (6);
         g.setFont (fonts::ui (12.0f));
         g.setColour (textMuted);
-        g.drawFittedText ("A pad, pedal or key that drives MIDI Doctor: next song, start/stop, tap tempo, mute a device.",
+        g.drawFittedText ("A pad, pedal or key that drives BR41NROD: next song, start/stop, tap tempo, mute a device.",
                           ct.removeFromTop (38), juce::Justification::topLeft, 3);
         if (core.session.controls.empty())
         {

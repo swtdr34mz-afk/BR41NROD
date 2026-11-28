@@ -11,7 +11,7 @@
 #include "Widgets.h"
 #include "ZonesPage.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     class MainComponent : public juce::Component, private juce::Timer, private juce::ChangeListener
     {

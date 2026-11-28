@@ -6,7 +6,7 @@
 #include "AppCore.h"
 #include "SwtdTheme.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     juce::Colour colourFor (const Description& d);
 

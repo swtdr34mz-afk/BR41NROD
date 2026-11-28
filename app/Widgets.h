@@ -5,7 +5,7 @@
 
 #include "SwtdTheme.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     // A value display with a caps label, − / + click zones, vertical drag, mouse wheel,
     // double-click to reset. Looks like a small LCD on a device.

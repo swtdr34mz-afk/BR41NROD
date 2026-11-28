@@ -1,11 +1,11 @@
-// SWTD AUDIO · MIDI DOCTOR
+// SWTD AUDIO · BR41NROD
 // Standalone app entry point: one window, settings stored in the user's app-data folder.
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "MainComponent.h"
 
-namespace swtd::mididoc
+namespace swtd::br41nrod
 {
     class MainWindow : public juce::DocumentWindow
     {
@@ -61,7 +61,7 @@ namespace swtd::mididoc
         void initialise (const juce::String&) override
         {
             juce::PropertiesFile::Options o;
-            o.applicationName = "MIDI Doctor";
+            o.applicationName = "BR41NROD";
             o.folderName = "SWTD AUDIO";
             o.filenameSuffix = ".settings";
             o.osxLibrarySubFolder = "Application Support";
@@ -80,7 +80,7 @@ namespace swtd::mididoc
                 properties.setStorageParameters (o);
                 settings = properties.getUserSettings();
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Settings reset",
-                    "Your MIDI Doctor settings could not be read, so the defaults are used. A copy was kept next to the settings file.");
+                    "Your BR41NROD settings could not be read, so the defaults are used. A copy was kept next to the settings file.");
             }
 
             window = std::make_unique<MainWindow> (getApplicationName(), *settings);
@@ -104,4 +104,4 @@ namespace swtd::mididoc
     };
 }
 
-START_JUCE_APPLICATION (swtd::mididoc::Application)
+START_JUCE_APPLICATION (swtd::br41nrod::Application)
