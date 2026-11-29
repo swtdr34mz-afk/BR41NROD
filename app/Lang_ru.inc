@@ -383,3 +383,5 @@
 { "Stack 4", "Кварты" },
 { "Menu", "Меню" },
 { "STAGE MODE", "СЦЕНА" },
+{ "SYNC0P measures it for you and sets it here.", "SYNC0P измеряет его и выставляет здесь сам." },
+{ "Clock offsets from SYNC0P set for {0} device", "Сдвиг клока из SYNC0P выставлен для {0} устройства|Сдвиг клока из SYNC0P выставлен для {0} устройств|Сдвиг клока из SYNC0P выставлен для {0} устройств" },

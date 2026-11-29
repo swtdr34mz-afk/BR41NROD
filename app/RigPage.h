@@ -19,7 +19,7 @@ namespace swtd::br41nrod
     private:
         AppCore& core;
         juce::ComboBox role;
-        Stepper channel { TR ("Channel"), 1, 16, 1 }, program { TR ("Program"), 0, 128, 0 }, offset { TR ("Clock offset"), -20, 20, 0 };
+        Stepper channel { TR ("Channel"), 1, 16, 1 }, program { TR ("Program"), 0, 128, 0 }, offset { TR ("Clock offset"), -500, 500, 0 };   // tenths of a millisecond
         juce::TextButton clockButton, muteButton, notesOffButton { TR ("Notes off") };
         ProgramChange* programEntry (bool create);
     };

@@ -1,9 +1,13 @@
 **BR41NROD turns your laptop into the brain of your DAWless rig.** Free, offline, no account, no tracking.
 
-## New in 1.0.2
+## New in 1.1.0
 
-- **macOS fix:** 1.0.0 and 1.0.1 only opened on the newest macOS (26) and said "can't be opened with this version of macOS" everywhere else. BR41NROD now runs on **macOS 11 Big Sur and newer**, Intel and Apple Silicon.
-- The Mac app is signed as a whole (since 1.0.1), so macOS no longer calls it "damaged".
+- **Works with SYNC0P:** the new SWTD AUDIO tool [SYNC0P](https://github.com/swtdr34mz-afk/SYNC0P) measures how late each of your devices plays. Press *SEND TO BR41NROD* there and BR41NROD sets the clock offset of every device by itself, right away or at its next start.
+- **Finer clock offset:** now in tenths of a millisecond and up to ±50 ms (was ±20 ms). A click on − / + still moves it by 1 ms.
+
+## 1.0.2
+
+- macOS fix: runs on **macOS 11 Big Sur and newer**, Intel and Apple Silicon.
 
 ## 1.0.0 in short
 

@@ -114,7 +114,7 @@ namespace swtd::br41nrod
         {
             d.clock = Level::ok;
             const auto off = s->clockOffsetMs;
-            d.clockText = TR ("Master clock") + (std::abs (off) > 0.01 ? " " + juce::String (off > 0 ? "+" : "") + juce::String (off, 0) + " " + TR ("ms") : juce::String());
+            d.clockText = TR ("Master clock") + (std::abs (off) > 0.01 ? " " + juce::String (off > 0 ? "+" : "") + juce::String (off, std::abs (off - std::round (off)) < 0.05 ? 0 : 1) + " " + TR ("ms") : juce::String());
         }
         else if (wantsClock)
         {
