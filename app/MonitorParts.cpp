@@ -59,40 +59,40 @@ namespace swtd::br41nrod
                 }
                 r.removeFromLeft (18);
 
-                juce::String state = ! p.online ? "offline" : (! p.enabled ? "off" : (p.error.isNotEmpty() ? "error" : ""));
+                juce::String state = ! p.online ? TR ("offline") : (! p.enabled ? TR ("off") : (p.error.isNotEmpty() ? TR ("error") : juce::String()));
                 g.setFont (fonts::mono (11.0f));
                 g.setColour (label);
                 if (state.isNotEmpty())
-                    g.drawText (state, r.removeFromRight (48), juce::Justification::centredRight);
+                    g.drawText (state, r.removeFromRight (64), juce::Justification::centredRight);
 
                 g.setFont (fonts::ui (13.0f, p.open));
                 g.setColour (p.open ? text : textOff);
                 g.drawText (p.name, r, juce::Justification::centredLeft, true);
 
-                juce::String tip = p.name + (p.isInput ? " (input)" : " (output)");
+                juce::String tip = p.name + " " + (p.isInput ? TR ("(input)") : TR ("(output)"));
                 if (p.error.isNotEmpty()) tip << "\n" << p.error;
-                else if (! p.online) tip << juce::String::fromUTF8 ("\nNot connected – reconnects automatically");
-                tip << "\nClick to switch " << (p.enabled ? "off" : "on");
+                else if (! p.online) tip << "\n" << TR ("Not connected – reconnects automatically");
+                tip << "\n" << (p.enabled ? TR ("Click to switch off") : TR ("Click to switch on"));
                 if (p.online) hits.push_back ({ row, p.index, p.enabled, tip });
             }
             if (! any)
             {
                 g.setFont (fonts::ui (12.0f));
                 g.setColour (textOff);
-                g.drawText (inputs ? "No inputs found" : "No outputs found", area.removeFromTop (28), juce::Justification::centredLeft);
+                g.drawText (inputs ? TR ("No inputs found") : TR ("No outputs found"), area.removeFromTop (28), juce::Justification::centredLeft);
             }
             area.removeFromTop (18);
         };
 
-        section ("Inputs", true);
-        section ("Outputs", false);
+        section (TR ("Inputs"), true);
+        section (TR ("Outputs"), false);
 
         auto hint = getLocalBounds().reduced (12).removeFromBottom (54);
         g.setColour (borderHi);
         g.drawRoundedRectangle (hint.toFloat(), 4.0f, 1.0f);
         g.setColour (label);
         g.setFont (fonts::ui (11.5f));
-        g.drawFittedText (juce::String::fromUTF8 ("Plug devices in or out at any time – ports appear and reconnect on their own."),
+        g.drawFittedText (TR ("Plug devices in or out at any time – ports appear and reconnect on their own."),
                           hint.reduced (10, 6), juce::Justification::centredLeft, 3);
 
         g.setColour (border);
@@ -159,13 +159,13 @@ namespace swtd::br41nrod
         g.fillRect (0, 0, 1, getHeight());
 
         auto r = getLocalBounds().reduced (18);
-        drawLabel (g, "Selected message", r.removeFromTop (16));
+        drawLabel (g, TR ("Selected message"), r.removeFromTop (16));
 
         if (! hasEvent)
         {
             g.setColour (textOff);
             g.setFont (fonts::ui (13.0f));
-            g.drawFittedText ("Click a message in the log to see it in detail.", r.removeFromTop (60),
+            g.drawFittedText (TR ("Click a message in the log to see it in detail."), r.removeFromTop (60),
                               juce::Justification::topLeft, 3);
             return;
         }
@@ -173,7 +173,7 @@ namespace swtd::br41nrod
         r.removeFromTop (6);
         g.setColour (text);
         g.setFont (fonts::ui (21.0f, true));
-        g.drawText (juce::String (desc.typeName) + (event.direction == Direction::out ? "  (sent)" : ""),
+        g.drawText (juce::String (desc.typeName) + (event.direction == Direction::out ? "  " + TR ("(sent)") : juce::String()),
                     r.removeFromTop (28), juce::Justification::centredLeft);
         g.setColour (label);
         g.setFont (fonts::mono (12.0f));
@@ -197,12 +197,12 @@ namespace swtd::br41nrod
         auto top = grid.reduced (1).removeFromTop (51);
         auto bottom = grid.reduced (1).removeFromBottom (51);
         const int half = top.getWidth() / 2;
-        cell (top.removeFromLeft (half - 1), "Channel", desc.channel > 0 ? juce::String (desc.channel) : juce::String (juce::String::fromUTF8 ("—")));
+        cell (top.removeFromLeft (half - 1), TR ("Channel"), desc.channel > 0 ? juce::String (desc.channel) : juce::String (juce::String::fromUTF8 ("—")));
         top.removeFromLeft (1);
-        cell (top, "Size", juce::String ((int) event.size) + (event.size == 1 ? " byte" : " bytes"));
-        cell (bottom.removeFromLeft (half - 1), "Value", desc.data.empty() ? juce::String (juce::String::fromUTF8 ("—")) : juce::String (desc.data));
+        cell (top, TR ("Size"), TRN ((int) event.size, "{0} byte", "{0} bytes"));
+        cell (bottom.removeFromLeft (half - 1), TR ("Value"), desc.data.empty() ? juce::String (juce::String::fromUTF8 ("—")) : juce::String (desc.data));
         bottom.removeFromLeft (1);
-        cell (bottom, "Raw", juce::String (toHex (event.bytes.data(), juce::jmin (event.storedSize(), 3))) + (event.size > 3 ? juce::String::fromUTF8 (" …") : ""));
+        cell (bottom, TR ("Raw"), juce::String (toHex (event.bytes.data(), juce::jmin (event.storedSize(), 3))) + (event.size > 3 ? juce::String::fromUTF8 (" …") : ""));
         r.removeFromTop (14);
 
         // Value bar for 7-bit values
@@ -238,16 +238,16 @@ namespace swtd::br41nrod
         if (desc.type == MsgType::sysEx)
         {
             r.removeFromTop (8);
-            drawLabel (g, "SysEx check", r.removeFromTop (16));
+            drawLabel (g, TR ("SysEx check"), r.removeFromTop (16));
             g.setFont (fonts::ui (13.0f));
             g.setColour (sysexProblem.isEmpty() ? goodSoft : warn);
-            g.drawText (sysexProblem.isEmpty() ? juce::String ("Structure looks valid") : sysexProblem,
+            g.drawText (sysexProblem.isEmpty() ? TR ("Structure looks valid") : sysexProblem,
                         r.removeFromTop (20), juce::Justification::centredLeft);
             r.removeFromTop (8);
-            drawLabel (g, "Bytes", r.removeFromTop (16));
+            drawLabel (g, TR ("Bytes"), r.removeFromTop (16));
             g.setColour (text);
             g.setFont (fonts::mono (11.5f));
-            g.drawFittedText (juce::String (toHex (event.bytes.data(), event.storedSize(), 64)) + (event.truncated ? juce::String::fromUTF8 (" … (truncated)") : ""),
+            g.drawFittedText (juce::String (toHex (event.bytes.data(), event.storedSize(), 64)) + (event.truncated ? juce::String::fromUTF8 (" … ") + TR ("(truncated)") : juce::String()),
                               r.removeFromTop (100), juce::Justification::topLeft, 7);
         }
     }

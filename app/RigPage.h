@@ -19,9 +19,42 @@ namespace swtd::br41nrod
     private:
         AppCore& core;
         juce::ComboBox role;
-        Stepper channel { "Channel", 1, 16, 1 }, program { "Program", 0, 128, 0 }, offset { "Clock offset", -20, 20, 0 };
-        juce::TextButton clockButton, muteButton, notesOffButton { "Notes off" };
+        Stepper channel { TR ("Channel"), 1, 16, 1 }, program { TR ("Program"), 0, 128, 0 }, offset { TR ("Clock offset"), -20, 20, 0 };
+        juce::TextButton clockButton, muteButton, notesOffButton { TR ("Notes off") };
         ProgramChange* programEntry (bool create);
+    };
+
+    // QR code for a link, dark modules on a light card (what every phone camera reads).
+    class QrView : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        void setText (const juce::String&);
+        void paint (juce::Graphics&) override;
+        std::function<void()> onClick;
+        void mouseUp (const juce::MouseEvent&) override { if (onClick) onClick(); }
+    private:
+        juce::String text;
+        std::vector<std::vector<bool>> modules;
+    };
+
+    // Phone remote: on/off, QR code, link and how many phones are connected.
+    class PhonePanel : public juce::Component
+    {
+    public:
+        explicit PhonePanel (AppCore&);
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void refresh();
+        static constexpr int fullHeight = 168, compactHeight = 78;
+        void showBigQr();
+        void closeBigQr() { if (bigBox != nullptr) bigBox->dismiss(); }
+
+    private:
+        juce::Component::SafePointer<juce::CallOutBox> bigBox;
+        AppCore& core;
+        juce::TextButton toggle, bigQr { TR ("Show QR code") };
+        QrView qr;
+        juce::String shownUrl;
     };
 
     class RigPage : public juce::Component, private juce::ListBoxModel, private juce::Timer, private juce::ChangeListener
@@ -47,9 +80,9 @@ namespace swtd::br41nrod
 
         // Setlist
         juce::ListBox songs { "Songs", this };
-        juce::TextButton addSong { "+ Song" }, dupSong { "Duplicate" }, renameButton { "Rename" }, deleteSong { "Delete" },
+        juce::TextButton addSong { TR ("+ Song") }, dupSong { TR ("Duplicate") }, renameButton { TR ("Rename") }, deleteSong { TR ("Delete") },
                          upButton { juce::String::fromUTF8 ("▲") }, downButton { juce::String::fromUTF8 ("▼") },
-                         prevButton { juce::String::fromUTF8 ("◀ Prev") }, nextButton { juce::String::fromUTF8 ("Next song ▶") };
+                         prevButton { TR ("◀ Prev") }, nextButton { TR ("Next song ▶") };
 
         // Devices
         juce::Viewport viewport;
@@ -58,13 +91,18 @@ namespace swtd::br41nrod
         juce::StringArray tileNames;
 
         // Clock
-        juce::TextButton minus { juce::String::fromUTF8 ("−") }, tapButton { "TAP" }, plus { "+" },
-                         nudgeBack { juce::String::fromUTF8 ("◀ Nudge") }, nudgeFwd { juce::String::fromUTF8 ("Nudge ▶") },
-                         startButton { juce::String::fromUTF8 ("▶ Start all") }, stopButton { juce::String::fromUTF8 ("■ Stop all") },
+        juce::TextButton minus { juce::String::fromUTF8 ("−") }, tapButton { TR ("TAP") }, plus { "+" },
+                         nudgeBack { TR ("◀ Nudge") }, nudgeFwd { TR ("Nudge ▶") },
+                         startButton { TR ("▶ Start all") }, stopButton { TR ("■ Stop all") },
                          whileStopped;
+    public:
+        PhonePanel phone { core };
+    private:
+
         // Safety
         juce::TextButton keepAwake;
         juce::String batteryText;
+        bool onBattery = false;
 
         juce::Rectangle<int> setlistArea, devicesArea, clockArea, bpmArea, beatArea, safetyArea, safetyInfo;
         int batteryCountdown = 0;

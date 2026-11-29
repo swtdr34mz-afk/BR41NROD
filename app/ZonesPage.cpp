@@ -50,9 +50,11 @@ namespace swtd::br41nrod
             g.setColour (col.brighter (0.4f));
             g.setFont (fonts::ui (11.0f, true));
             juce::String text = z.name + juce::String::fromUTF8 (" · ") + z.dstPort
-                              + (z.dstChannel > 0 ? " ch " + juce::String (z.dstChannel) : juce::String())
-                              + (z.transpose != 0 ? " " + juce::String (z.transpose > 0 ? "+" : "") + juce::String (z.transpose) + " st" : juce::String())
-                              + (z.velMin > 1 ? " vel > " + juce::String (z.velMin - 1) : juce::String());
+                              + (z.dstChannel > 0 ? " " + TRF ("ch {0}", z.dstChannel) : juce::String())
+                              + (z.transpose != 0 ? " " + juce::String (z.transpose > 0 ? "+" : "") + juce::String (z.transpose) + " " + TR ("st") : juce::String())
+                              + (z.velMin > 1 ? " " + TRF ("vel > {0}", z.velMin - 1) : juce::String())
+                              + (z.chord > 0 ? juce::String::fromUTF8 (" · ") + TR (chordShape (z.chord).name) : juce::String())
+                              + (z.arp.mode != ArpMode::off ? juce::String::fromUTF8 (" · ") + TRF ("arp {0}", TR (arpModeName (z.arp.mode))) : juce::String());
             g.drawText (text, lane.toNearestInt().reduced (6, 0), juce::Justification::centredLeft, true);
         }
 
@@ -108,7 +110,7 @@ namespace swtd::br41nrod
         void fillChannels (juce::ComboBox& b, const juce::String& first)
         {
             b.addItem (first, 1);
-            for (int ch = 1; ch <= 16; ++ch) b.addItem ("Ch " + juce::String (ch), ch + 1);
+            for (int ch = 1; ch <= 16; ++ch) b.addItem (TRF ("Ch {0}", ch), ch + 1);
         }
 
         void fillPorts (juce::ComboBox& b, const juce::StringArray& names, const juce::String& current, const juce::String& anyText)
@@ -155,15 +157,15 @@ namespace swtd::br41nrod
         name.setColour (juce::TextEditor::outlineColourId, border);
         name.setFont (fonts::ui (14.0f, true));
 
-        fillPorts (src, core.inputNames(), z.srcPort, "Any input");
+        fillPorts (src, core.inputNames(), z.srcPort, TR ("Any input"));
         src.onChange = [this] { zone().srcPort = src.getSelectedId() == 1 ? juce::String() : src.getText(); changed(); };
-        fillChannels (srcCh, "Any ch");
+        fillChannels (srcCh, TR ("Any ch"));
         srcCh.setSelectedId (z.srcChannel + 1, juce::dontSendNotification);
         srcCh.onChange = [this] { zone().srcChannel = srcCh.getSelectedId() - 1; changed(); };
         fillPorts (dst, core.outputNames(), z.dstPort, {});
-        dst.setTextWhenNothingSelected ("Choose device");
+        dst.setTextWhenNothingSelected (TR ("Choose device"));
         dst.onChange = [this] { zone().dstPort = dst.getText(); changed(); };
-        fillChannels (dstCh, "Keep ch");
+        fillChannels (dstCh, TR ("Keep ch"));
         dstCh.setSelectedId (z.dstChannel + 1, juce::dontSendNotification);
         dstCh.onChange = [this] { zone().dstChannel = dstCh.getSelectedId() - 1; changed(); };
 
@@ -176,29 +178,29 @@ namespace swtd::br41nrod
         transpose.setValue (z.transpose);
         transpose.onChange = [this] (int v) { zone().transpose = v; changed(); };
         velMin.setValue (z.velMin); velMax.setValue (z.velMax);
-        velMin.setTooltip ("Only notes played at least this hard reach this zone (use for layers)");
+        velMin.setTooltip (TR ("Only notes played at least this hard reach this zone (use for layers)"));
         velMin.onChange = [this] (int v) { zone().velMin = v; if (velMax.getValue() < v) { velMax.setValue (v); zone().velMax = v; } changed(); };
         velMax.onChange = [this] (int v) { zone().velMax = v; if (velMin.getValue() > v) { velMin.setValue (v); zone().velMin = v; } changed(); };
-        curve.textFromValue = [] (int v) { return v == 0 ? juce::String ("linear") : (v > 0 ? "+" : "") + juce::String (v); };
+        curve.textFromValue = [] (int v) { return v == 0 ? TR ("linear") : (v > 0 ? "+" : "") + juce::String (v); };
         curve.step = 5;
         curve.setValue (z.velCurve);
-        curve.setTooltip ("Positive: soft playing comes out louder. Negative: you have to hit harder.");
+        curve.setTooltip (TR ("Positive: soft playing comes out louder. Negative: you have to hit harder."));
         curve.onChange = [this] (int v) { zone().velCurve = v; changed(); };
-        fixed.textFromValue = [] (int v) { return v == 0 ? juce::String ("off") : juce::String (v); };
+        fixed.textFromValue = [] (int v) { return v == 0 ? TR ("off") : juce::String (v); };
         fixed.setValue (z.fixedVelocity);
         fixed.onChange = [this] (int v) { zone().fixedVelocity = v; changed(); };
 
-        learn.setTooltip ("Press the lowest and then the highest key of this zone on your controller");
+        learn.setTooltip (TR ("Press the lowest and then the highest key of this zone on your controller"));
         learn.onClick = [this]
         {
-            learn.setButtonText ("Press lowest key");
+            learn.setButtonText (TR ("Press lowest key"));
             core.beginLearn ([this] (int, bool isNote, int, int n1)
             {
-                if (! isNote) { learn.setButtonText ("Learn range"); return; }
-                learn.setButtonText ("Press highest key");
+                if (! isNote) { learn.setButtonText (TR ("Learn range")); return; }
+                learn.setButtonText (TR ("Press highest key"));
                 core.beginLearn ([this, n1] (int, bool isNote2, int, int n2)
                 {
-                    learn.setButtonText ("Learn range");
+                    learn.setButtonText (TR ("Learn range"));
                     if (! isNote2) return;
                     zone().lowNote = juce::jmin (n1, n2); zone().highNote = juce::jmax (n1, n2);
                     low.setValue (zone().lowNote); high.setValue (zone().highNote);
@@ -207,7 +209,7 @@ namespace swtd::br41nrod
             });
         };
 
-        remove.setTooltip ("Delete this zone");
+        remove.setTooltip (TR ("Delete this zone"));
         remove.onClick = [this]
         {
             auto& zones = core.session.song().zones;
@@ -219,8 +221,8 @@ namespace swtd::br41nrod
         for (const auto& p : passDefs)
         {
             auto* b = passButtons.add (new juce::TextButton());
-            styleToggle (*b, p.label);
-            b->setTooltip (p.tip);
+            styleToggle (*b, TR (p.label));
+            b->setTooltip (TR (p.tip));
             b->setToggleState ((z.passMask & p.bit) != 0, juce::dontSendNotification);
             const auto bit = p.bit;
             b->onClick = [this, b, bit]
@@ -232,8 +234,8 @@ namespace swtd::br41nrod
         }
 
         ccMaps.setText (ccMapText (z.ccMaps), false);
-        ccMaps.setTextToShowWhenEmpty ("CC remap, e.g. 1>74", textOff);
-        ccMaps.setTooltip ("Turn one controller into another for this device, e.g. \"1>74\" makes the mod wheel move the filter");
+        ccMaps.setTextToShowWhenEmpty (TR ("CC remap, e.g. 1>74"), textOff);
+        ccMaps.setTooltip (TR ("Turn one controller into another for this device, e.g. \"1>74\" makes the mod wheel move the filter"));
         ccMaps.setColour (juce::TextEditor::backgroundColourId, inset);
         ccMaps.setColour (juce::TextEditor::outlineColourId, border);
         ccMaps.setFont (fonts::mono (12.5f));
@@ -244,9 +246,59 @@ namespace swtd::br41nrod
             changed();
         };
 
+        // ---- Chords & arpeggiator ----
+        for (int t = 0; t < chordTypeCount(); ++t)
+            chord.box.addItem (t == 0 ? TR ("Off (single note)") : TR (chordShape (t).name), t + 1);
+        chord.box.setSelectedId (z.chord + 1, juce::dontSendNotification);
+        chord.box.setTooltip (TR ("One finger plays a whole chord on this device"));
+        chord.box.onChange = [this] { zone().chord = chord.box.getSelectedId() - 1; changed(); };
+
+        for (int m = 0; m < ArpMode::count; ++m) arpMode.box.addItem (TR (arpModeName (m)), m + 1);
+        arpMode.box.setSelectedId (z.arp.mode + 1, juce::dontSendNotification);
+        arpMode.box.setTooltip (TR ("Arpeggiate the held notes (or the chord), locked to the master clock"));
+        arpMode.box.onChange = [this] { zone().arp.mode = arpMode.box.getSelectedId() - 1; updateArpEnablement(); changed(); };
+
+        for (int ri = 0; ri < arpRateCount(); ++ri) arpRate.box.addItem (swtd::br41nrod::arpRate (ri).name, ri + 1);
+        arpRate.box.setSelectedId (arpRateIndexForTicks (z.arp.rateTicks) + 1, juce::dontSendNotification);
+        arpRate.box.onChange = [this] { zone().arp.rateTicks = swtd::br41nrod::arpRate (arpRate.box.getSelectedId() - 1).ticks; changed(); };
+
+        octaves.setValue (z.arp.octaves);
+        octaves.onChange = [this] (int v) { zone().arp.octaves = v; changed(); };
+        gate.step = 5;
+        gate.textFromValue = [] (int v) { return juce::String (v) + " %"; };
+        gate.setValue (z.arp.gatePercent);
+        gate.setTooltip (TR ("How long each arp note sounds, as part of one step"));
+        gate.onChange = [this] (int v) { zone().arp.gatePercent = v; changed(); };
+
+        styleToggle (latch, TR ("Latch"), true);
+        latch.setTooltip (TR ("The arp keeps running after you let go. Play a new chord to change it, Panic stops it."));
+        latch.setToggleState (z.arp.latch, juce::dontSendNotification);
+        latch.onClick = [this] { zone().arp.latch = latch.getToggleState(); changed(); };
+        updateArpEnablement();
+
         for (auto* comp : std::initializer_list<juce::Component*> { &name, &src, &srcCh, &dst, &dstCh, &low, &high, &transpose,
-                                                                   &velMin, &velMax, &curve, &fixed, &learn, &remove, &ccMaps })
+                                                                   &velMin, &velMax, &curve, &fixed, &learn, &remove, &ccMaps,
+                                                                   &chord, &arpMode, &arpRate, &octaves, &gate, &latch })
             addAndMakeVisible (comp);
+    }
+
+    void ZoneRow::updateArpEnablement()
+    {
+        const bool on = zone().arp.mode != ArpMode::off;
+        for (auto* c : std::initializer_list<juce::Component*> { &arpRate, &octaves, &gate, &latch })
+        {
+            c->setEnabled (on);
+            c->setAlpha (on ? 1.0f : 0.4f);
+        }
+    }
+
+    void ZoneRow::updateLed()
+    {
+        bool now = zone().arp.mode != ArpMode::off && core.engine.isArpSounding (index);
+       #if BR41NROD_SELFTEST
+        if (core.demo && zone().arp.mode != ArpMode::off) { const auto t = core.engine.ticksSinceStart(); now = t >= 0 && t % 6 < 3; }
+       #endif
+        if (now != ledOn) { ledOn = now; repaint (arpMode.getBounds().withX (arpMode.getRight() - 14).withWidth (14).expanded (4)); }
     }
 
     Zone& ZoneRow::zone()
@@ -293,6 +345,16 @@ namespace swtd::br41nrod
         row3.removeFromRight (10);
         const int bw = juce::jmin (78, (row3.getWidth() - 7 * 4) / 8);
         for (auto* b : passButtons) { b->setBounds (row3.removeFromLeft (bw)); row3.removeFromLeft (4); }
+
+        r.removeFromTop (12);
+        auto row4 = r.removeFromTop (44);
+        const int cw = (row4.getWidth() - 5 * 6) / 7;
+        chord.setBounds (row4.removeFromLeft (cw + cw / 2)); row4.removeFromLeft (18);
+        arpMode.setBounds (row4.removeFromLeft (cw + cw / 2)); row4.removeFromLeft (6);
+        arpRate.setBounds (row4.removeFromLeft (cw)); row4.removeFromLeft (6);
+        octaves.setBounds (row4.removeFromLeft (cw)); row4.removeFromLeft (6);
+        gate.setBounds (row4.removeFromLeft (cw)); row4.removeFromLeft (6);
+        latch.setBounds (row4.withTrimmedTop (14));
     }
 
     void ZoneRow::paint (juce::Graphics& g)
@@ -311,11 +373,17 @@ namespace swtd::br41nrod
         g.setColour (good);
         g.strokePath (arrow, juce::PathStrokeType (1.3f));
 
+        // separator above the chord/arp row + arp activity LED
+        g.setColour (border.withAlpha (0.6f));
+        g.fillRect (juce::Rectangle<int> (chord.getX(), chord.getY() - 7, getWidth() - chord.getX() - 14, 1));
+        if (zone().arp.mode != ArpMode::off)
+            drawLed (g, { (float) arpMode.getRight() - 5.0f, (float) arpMode.getY() + 6.0f }, 7.0f, good, ledOn);
+
         if (! core.isOutputOnline (zone().dstPort) && zone().dstPort.isNotEmpty())
         {
             g.setColour (danger);
             g.setFont (fonts::ui (11.5f));
-            g.drawText ("Device offline", dst.getBounds().translated (0, -16).withHeight (14), juce::Justification::centredLeft);
+            g.drawText (TR ("Device offline"), dst.getBounds().translated (0, -16).withHeight (14), juce::Justification::centredLeft);
         }
     }
 
@@ -335,11 +403,11 @@ namespace swtd::br41nrod
         };
         param.addItemList (core.outputNames(), 1);
         param.setText (ctl.param, juce::dontSendNotification);
-        param.setTextWhenNothingSelected ("Which device");
+        param.setTextWhenNothingSelected (TR ("Which device"));
         param.onChange = [this] { core.session.controls[(size_t) index].param = param.getText(); core.sessionChanged (false); };
-        styleToggle (block, "Block");
+        styleToggle (block, TR ("Block"));
         block.setToggleState (ctl.block, juce::dontSendNotification);
-        block.setTooltip ("On: the pad or key only controls BR41NROD and plays no sound. Off: it does both.");
+        block.setTooltip (TR ("On: the pad or key only controls BR41NROD and plays no sound. Off: it does both."));
         block.onClick = [this] { core.session.controls[(size_t) index].block = block.getToggleState(); core.sessionChanged (true); };
 
         remove.onClick = [this]
@@ -368,9 +436,9 @@ namespace swtd::br41nrod
         drawPanel (g, getLocalBounds().toFloat());
         const auto& ctl = core.session.controls[(size_t) index];
         auto r = getLocalBounds().reduced (12, 10).removeFromTop (18);
-        juce::String what = (ctl.srcPort.isEmpty() ? juce::String ("Any input") : ctl.srcPort) + juce::String::fromUTF8 (" · ")
-                          + (ctl.isNote ? "Note " + noteText (ctl.number, core.describeOptions.middleCOctave) : "CC " + juce::String (ctl.number))
-                          + (ctl.channel > 0 ? juce::String::fromUTF8 (" · ch ") + juce::String (ctl.channel) : juce::String());
+        juce::String what = (ctl.srcPort.isEmpty() ? TR ("Any input") : ctl.srcPort) + juce::String::fromUTF8 (" · ")
+                          + (ctl.isNote ? TRF ("Note {0}", noteText (ctl.number, core.describeOptions.middleCOctave)) : "CC " + juce::String (ctl.number))
+                          + (ctl.channel > 0 ? juce::String::fromUTF8 (" · ") + TRF ("ch {0}", ctl.channel) : juce::String());
         g.setColour (text);
         g.setFont (fonts::ui (13.0f, true));
         g.drawText (what, r, juce::Justification::centredLeft, true);
@@ -391,7 +459,7 @@ namespace swtd::br41nrod
         addZone.onClick = [this]
         {
             Zone z;
-            z.name = "Zone " + juce::String ((int) core.session.song().zones.size() + 1);
+            z.name = TRF ("Zone {0}", (int) core.session.song().zones.size() + 1);
             const auto ins = core.inputNames();
             if (ins.size() == 1) z.srcPort = ins[0];
             const auto outs = core.outputNames();
@@ -408,10 +476,10 @@ namespace swtd::br41nrod
         };
         learnControl.onClick = [this]
         {
-            learnControl.setButtonText (juce::String::fromUTF8 ("Press a pad, key or button…"));
+            learnControl.setButtonText (TR ("Press a pad, key or button…"));
             core.beginLearn ([this] (int port, bool isNote, int ch, int number)
             {
-                learnControl.setButtonText ("+ Learn control");
+                learnControl.setButtonText (TR ("+ Learn control"));
                 LiveControl lc;
                 lc.srcPort = core.portName (port); lc.isNote = isNote; lc.channel = ch; lc.number = number;
                 lc.action = Action::nextSong;
@@ -459,7 +527,9 @@ namespace swtd::br41nrod
 
     void ZonesPage::timerCallback()
     {
-        if (isShowing()) keyboard.repaint();
+        if (! isShowing()) return;
+        keyboard.repaint();
+        for (auto* z : zoneRows) z->updateLed();
     }
 
     void ZonesPage::resized()
@@ -503,26 +573,26 @@ namespace swtd::br41nrod
         drawPanel (g, controlsArea.toFloat());
 
         auto kt = keyboardArea.reduced (16).removeFromTop (16);
-        drawLabel (g, "Zones " + juce::String::fromUTF8 ("· ") + juce::String (core.session.currentSong + 1) + " "
+        drawLabel (g, TR ("Zones") + juce::String::fromUTF8 (" · ") + juce::String (core.session.currentSong + 1) + " "
                       + core.session.song().name, kt);
         g.setFont (fonts::ui (12.0f));
         g.setColour (label);
         g.drawText (core.session.song().zones.empty()
-                        ? juce::String ("No zones yet: nothing is routed in this song. Add a zone to play a device from your controller.")
-                        : juce::String ("Pressed keys light up in their zone colour. Zones change with the song."),
+                        ? TR ("No zones yet: nothing is routed in this song. Add a zone to play a device from your controller.")
+                        : TR ("Pressed keys light up in their zone colour. Zones change with the song."),
                     kt, juce::Justification::centredRight, true);
 
         auto ct = controlsArea.reduced (14);
-        drawLabel (g, "Live controls", ct.removeFromTop (18));
+        drawLabel (g, TR ("Live controls"), ct.removeFromTop (18));
         ct.removeFromTop (6);
         g.setFont (fonts::ui (12.0f));
         g.setColour (textMuted);
-        g.drawFittedText ("A pad, pedal or key that drives BR41NROD: next song, start/stop, tap tempo, mute a device.",
+        g.drawFittedText (TR ("A pad, pedal or key that drives BR41NROD: next song, start/stop, tap tempo, mute a device."),
                           ct.removeFromTop (38), juce::Justification::topLeft, 3);
         if (core.session.controls.empty())
         {
             g.setColour (textOff);
-            g.drawFittedText ("Laptop keys always work: Space or Right = next song, Left = previous, Return = start/stop, T = tap.",
+            g.drawFittedText (TR ("Laptop keys always work: Space or Right = next song, Left = previous, Return = start/stop, T = tap."),
                               controlView.getBounds().removeFromTop (60), juce::Justification::topLeft, 3);
         }
     }

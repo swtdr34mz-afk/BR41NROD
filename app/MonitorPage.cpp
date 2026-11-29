@@ -22,12 +22,12 @@ namespace swtd::br41nrod
 
         auto& h = table.getHeader();
         const auto colFlags = juce::TableHeaderComponent::notSortable;
-        h.addColumn ("Time", colTime, 104, 90, 140, colFlags);
-        h.addColumn ("Port", colPort, 150, 80, 300, colFlags);
-        h.addColumn ("Ch", colCh, 40, 34, 60, colFlags);
-        h.addColumn ("Type", colType, 120, 80, 200, colFlags);
-        h.addColumn ("Data", colData, 170, 80, 500, colFlags);
-        h.addColumn ("Meaning", colMeaning, 240, 80, 800, colFlags);
+        h.addColumn (TR ("Time"), colTime, 104, 90, 140, colFlags);
+        h.addColumn (TR ("Port"), colPort, 150, 80, 300, colFlags);
+        h.addColumn (TR ("Ch"), colCh, 40, 34, 60, colFlags);
+        h.addColumn (TR ("Type"), colType, 120, 80, 200, colFlags);
+        h.addColumn (TR ("Data"), colData, 170, 80, 500, colFlags);
+        h.addColumn (TR ("Meaning"), colMeaning, 240, 80, 800, colFlags);
         h.setStretchToFitActive (true);
         table.setHeaderHeight (30);
         table.setRowHeight (24);
@@ -38,17 +38,17 @@ namespace swtd::br41nrod
         for (int i = 0; i < (int) Category::count; ++i)
         {
             if ((Category) i == Category::other) continue;
-            auto* b = filterButtons.add (new juce::TextButton ((Category) i == Category::activeSensing ? juce::String ("Sensing")
-                                                                                                         : juce::String (categoryName ((Category) i))));
+            auto* b = filterButtons.add (new juce::TextButton ((Category) i == Category::activeSensing ? TR ("Sensing")
+                                                                                                         : TR (categoryName ((Category) i))));
             b->setClickingTogglesState (true);
             b->setToggleState (showCategory[(size_t) i], juce::dontSendNotification);
             b->onClick = [this, b, i] { showCategory[(size_t) i] = b->getToggleState(); rebuildView(); saveSettings(); };
-            b->setTooltip ("Show or hide " + juce::String (categoryName ((Category) i)) + " messages");
+            b->setTooltip (TRF ("Show or hide {0} messages", TR (categoryName ((Category) i))));
             addAndMakeVisible (b);
         }
 
         pauseButton.setClickingTogglesState (true);
-        pauseButton.setTooltip ("Freeze the log view. Messages are still recorded.");
+        pauseButton.setTooltip (TR ("Freeze the log view. Messages are still recorded."));
         pauseButton.onClick = [this] { setPaused (pauseButton.getToggleState()); };
         clearButton.onClick = [this]
         {
@@ -103,7 +103,7 @@ namespace swtd::br41nrod
     {
         paused = p;
         pauseButton.setToggleState (p, juce::dontSendNotification);
-        pauseButton.setButtonText (p ? "Resume" : "Pause");
+        pauseButton.setButtonText (p ? TR ("Resume") : TR ("Pause"));
         if (! p) rebuildView();
     }
 
@@ -172,12 +172,12 @@ namespace swtd::br41nrod
         if (stuck != stuckCount)
         {
             stuckCount = stuck;
-            stuckButton.setButtonText (juce::String (stuck) + (stuck == 1 ? " held note" : " held notes"));
+            stuckButton.setButtonText (TRN (stuck, "{0} held note", "{0} held notes"));
             stuckButton.setVisible (stuck > 0);
             resized();
         }
 
-        clockText = "No clock received";
+        clockText = TR ("No clock received"); hasClock = false;
         const ClockAnalyzer* best = nullptr; uint16_t bestPort = 0;
         for (auto& [port, c] : core.clocks)
         {
@@ -187,40 +187,43 @@ namespace swtd::br41nrod
             { best = &c; bestPort = port; }
         }
         if (best != nullptr)
-            clockText = "Clock in " + core.portName (bestPort) + ": " + juce::String (best->bpm(), 1) + juce::String::fromUTF8 (" BPM · jitter ±")
-                      + juce::String (best->jitterMs(), 2) + juce::String::fromUTF8 (" ms · ") + juce::String (best->dropouts()) + " dropouts"
-                      + (best->isRunning() ? juce::String::fromUTF8 (" · running") : juce::String::fromUTF8 (" · stopped"));
+        {
+            hasClock = true;
+            clockText = TRF ("Clock in {0}: {1} BPM · jitter ±{2} ms · {3} dropouts", core.portName (bestPort), juce::String (best->bpm(), 1),
+                             juce::String (best->jitterMs(), 2), best->dropouts())
+                      + juce::String::fromUTF8 (" · ") + (best->isRunning() ? TR ("running") : TR ("stopped"));
+        }
 
-        statusText = juce::String ((int) rows.size()) + juce::String::fromUTF8 (" shown · ") + juce::String ((juce::int64) core.log.totalAdded())
-                   + juce::String::fromUTF8 (" received · ") + juce::String ((juce::int64) core.engine.droppedEvents()) + " dropped";
+        statusText = TRF ("{0} shown · {1} received · {2} dropped", (int) rows.size(), (juce::int64) core.log.totalAdded(),
+                          (juce::int64) core.engine.droppedEvents());
         repaint (statusArea);
     }
 
     void MonitorPage::showSettingsMenu (juce::Component& target)
     {
         juce::PopupMenu m;
-        m.addSectionHeader ("Note names");
-        m.addItem ("Middle C = C3 (Yamaha, Ableton, Cubase)", true, core.describeOptions.middleCOctave == 3,
+        m.addSectionHeader (TR ("Note names"));
+        m.addItem (TR ("Middle C = C3 (Yamaha, Ableton, Cubase)"), true, core.describeOptions.middleCOctave == 3,
                    [this] { core.describeOptions.middleCOctave = 3; rebuildView(); saveSettings(); core.sendChangeMessage(); });
-        m.addItem ("Middle C = C4 (Roland, Logic, scientific)", true, core.describeOptions.middleCOctave == 4,
+        m.addItem (TR ("Middle C = C4 (Roland, Logic, scientific)"), true, core.describeOptions.middleCOctave == 4,
                    [this] { core.describeOptions.middleCOctave = 4; rebuildView(); saveSettings(); core.sendChangeMessage(); });
         m.addSeparator();
-        m.addItem ("Show raw hex in the monitor", true, hexView, [this] { hexView = ! hexView; table.repaint(); saveSettings(); });
-        m.addItem ("Rescan MIDI ports", [this] { core.engine.refreshPorts(); core.ports = core.engine.getPorts(); core.sendChangeMessage(); });
+        m.addItem (TR ("Show raw hex in the monitor"), true, hexView, [this] { hexView = ! hexView; table.repaint(); saveSettings(); });
+        m.addItem (TR ("Rescan MIDI ports"), [this] { core.engine.refreshPorts(); core.ports = core.engine.getPorts(); core.sendChangeMessage(); });
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target));
     }
 
     void MonitorPage::showStuckNotesMenu()
     {
         juce::PopupMenu m;
-        m.addSectionHeader ("Note On without Note Off (held > 4 s)");
+        m.addSectionHeader (TR ("Note On without Note Off (held > 4 s)"));
         for (const auto& n : core.stuckNotes.heldLongerThan (nowMs(), 4000.0))
-            m.addItem (juce::String (noteName (n.note, core.describeOptions.middleCOctave)) + "  ch " + juce::String (n.channel)
+            m.addItem (juce::String (noteName (n.note, core.describeOptions.middleCOctave)) + "  " + TRF ("ch {0}", n.channel)
                        + juce::String::fromUTF8 ("  ·  ") + core.portName (n.port) + juce::String::fromUTF8 ("  ·  ")
-                       + juce::String ((nowMs() - n.sinceMs) / 1000.0, 0) + " s", false, false, nullptr);
+                       + juce::String ((nowMs() - n.sinceMs) / 1000.0, 0) + " " + TR ("s"), false, false, nullptr);
         m.addSeparator();
-        m.addItem ("Forget these notes (I released them)", [this] { core.stuckNotes.clearAll(); });
-        m.addItem ("Panic: silence all outputs", [this] { core.panic(); });
+        m.addItem (TR ("Forget these notes (I released them)"), [this] { core.stuckNotes.clearAll(); });
+        m.addItem (TR ("Panic: silence all outputs"), [this] { core.panic(); });
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&stuckButton));
     }
 
@@ -231,7 +234,7 @@ namespace swtd::br41nrod
         const auto e = rows[(size_t) sel].event;
 
         juce::PopupMenu m;
-        m.addSectionHeader ("Send this message to");
+        m.addSectionHeader (TR ("Send this message to"));
         bool any = false;
         for (const auto& p : core.ports)
             if (! p.isInput && p.open && ! e.truncated)
@@ -239,8 +242,8 @@ namespace swtd::br41nrod
                 any = true;
                 m.addItem (p.name, [this, e, idx = p.index] { core.engine.sendTo (idx, juce::MidiMessage (e.bytes.data(), e.storedSize())); });
             }
-        if (e.truncated) m.addItem ("SysEx too long to resend in this version", false, false, nullptr);
-        else if (! any) m.addItem ("No output open", false, false, nullptr);
+        if (e.truncated) m.addItem (TR ("SysEx too long to resend in this version"), false, false, nullptr);
+        else if (! any) m.addItem (TR ("No output open"), false, false, nullptr);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&inspector.resendButton));
     }
 
@@ -361,7 +364,7 @@ namespace swtd::br41nrod
         auto clockArea = info.removeFromLeft (info.getWidth() * 3 / 5);
         g.setColour (label);
         g.drawText (statusText, info, juce::Justification::centredRight, true);
-        g.setColour (clockText.startsWith ("No") ? textOff : goodSoft);
+        g.setColour (hasClock ? goodSoft : textOff);
         g.drawText (clockText, clockArea, juce::Justification::centredLeft, true);
     }
 }

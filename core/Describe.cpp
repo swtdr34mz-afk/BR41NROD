@@ -54,6 +54,11 @@ namespace swtd::br41nrod
         {
             case 0x01: return "Sequential";
             case 0x04: return "Moog";
+            case 0x0F: return "Ensoniq";
+            case 0x10: return "Oberheim";
+            case 0x18: return "E-mu";
+            case 0x33: return "Clavia (Nord)";
+            case 0x3E: return "Waldorf";
             case 0x40: return "Kawai";
             case 0x41: return "Roland";
             case 0x42: return "Korg";
@@ -77,10 +82,20 @@ namespace swtd::br41nrod
                 case 0x203C: return "Elektron";
                 case 0x206B: return "Arturia";
                 case 0x2109: return "Native Instruments";
+                case 0x2076: return "Teenage Engineering";
                 default: break;
             }
         }
         return {};
+    }
+
+    std::string identityReplyMaker (const uint8_t* b, int n)
+    {
+        if (n < 7 || b[0] != 0xF0 || b[1] != 0x7E || b[3] != 0x06 || b[4] != 0x02) return {};
+        const uint8_t fake[4] = { 0xF0, b[5], (uint8_t) (n > 6 ? b[6] : 0), (uint8_t) (n > 7 ? b[7] : 0) };
+        const auto who = manufacturerName (fake, 4);
+        if (! who.empty()) return who;
+        return b[5] == 0x00 && n > 7 ? "maker ID 00 " + toHex (b + 6, 2) : "maker ID " + toHex (b + 5, 1);
     }
 
     std::string toHex (const uint8_t* b, int n, int maxBytes)

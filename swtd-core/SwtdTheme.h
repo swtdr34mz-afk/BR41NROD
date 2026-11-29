@@ -81,13 +81,29 @@ namespace swtd
         g.fillEllipse (r);
     }
 
+    // Upper case that also works for Cyrillic, whatever the system locale is.
+    inline juce::String upper (const juce::String& s)
+    {
+        juce::String out;
+        out.preallocateBytes (s.getNumBytesAsUTF8() + 4);
+        for (auto p = s.getCharPointer(); ! p.isEmpty(); ++p)
+        {
+            auto c = *p;
+            if (c >= 0x430 && c <= 0x44F) c -= 0x20;          // а..я
+            else if (c >= 0x450 && c <= 0x45F) c -= 0x50;     // ѐ..џ (ё)
+            else c = juce::CharacterFunctions::toUpperCase (c);
+            out += juce::String::charToString (c);
+        }
+        return out;
+    }
+
     inline void drawLabel (juce::Graphics& g, const juce::String& text, juce::Rectangle<int> r,
                            juce::Justification j = juce::Justification::centredLeft,
                            juce::Colour c = colours::label)
     {
         g.setColour (c);
         g.setFont (fonts::label());
-        g.drawText (text.toUpperCase(), r, j, true);
+        g.drawText (upper (text), r, j, true);
     }
 
     class LookAndFeel : public juce::LookAndFeel_V4

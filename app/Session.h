@@ -5,6 +5,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include "Arp.h"
 #include "Routing.h"
 
 #include <vector>
@@ -41,6 +42,8 @@ namespace swtd::br41nrod
         int velCurve = 0, fixedVelocity = 0;
         uint32_t passMask = Pass::performance;
         std::vector<CcMap> ccMaps;
+        int chord = 0;                  // chordShape() index, 0 = single note
+        ArpSettings arp;                // mode Off = notes play directly
     };
 
     struct Song

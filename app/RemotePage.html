@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<title>BR41NROD Remote</title>
+<style>
+  :root { --red:#ff5a4e; --dim:#cc4e45; --deep:#5a1d19; --well:#1a0b0a; --line:#3a1714; --bg:#000; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html, body { margin:0; background:var(--bg); color:var(--red); font-family:-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { padding:max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)); min-height:100vh; display:flex; flex-direction:column; gap:12px; }
+  .top { display:flex; align-items:center; justify-content:space-between; font-size:12px; letter-spacing:.18em; color:var(--dim); }
+  .brand b { color:var(--red); letter-spacing:.14em; }
+  .pill { display:flex; align-items:center; gap:7px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--deep); }
+  .dot.on { background:var(--red); box-shadow:0 0 10px var(--red); }
+  .rec { display:none; color:var(--red); }
+  .rec.on { display:flex; }
+  .rec .dot { background:var(--red); animation:blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+  .banner { display:none; background:var(--red); color:#000; font-weight:700; padding:12px 14px; border-radius:12px; font-size:16px; }
+  .banner.on { display:block; }
+  .card { border:1px solid var(--line); border-radius:16px; padding:14px 16px; background:linear-gradient(#0b0505,#050202); }
+  .label { font-size:11px; letter-spacing:.2em; color:var(--dim); text-transform:uppercase; }
+  .song { font-size:clamp(30px, 9vw, 46px); font-weight:800; line-height:1.05; margin:6px 0 6px; word-break:break-word; }
+  .next { font-size:16px; color:var(--dim); }
+  .clock { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .bpm { font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size:44px; font-weight:700; }
+  .beats { display:flex; gap:8px; }
+  .beats i { width:16px; height:16px; border-radius:4px; background:var(--deep); }
+  .beats i.on { background:var(--red); box-shadow:0 0 12px var(--red); }
+  .row { display:grid; gap:10px; }
+  .r3 { grid-template-columns:1fr 1.4fr 1fr; }
+  .r2 { grid-template-columns:1fr 1.6fr; }
+  button { font:inherit; color:var(--red); background:var(--well); border:1.5px solid var(--deep); border-radius:16px;
+           font-weight:800; letter-spacing:.08em; font-size:20px; padding:0; min-height:64px; touch-action:manipulation; }
+  button:active, button.hit { background:var(--red); color:#000; border-color:var(--red); }
+  .big { min-height:96px; font-size:24px; letter-spacing:.04em; white-space:nowrap; }
+  .go { min-height:84px; font-size:24px; }
+  .go.running { background:var(--red); color:#000; }
+  .panic { background:#2a0705; border-color:var(--red); min-height:72px; font-size:22px; letter-spacing:.2em; }
+  .list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+  .list div { padding:12px 12px; border-radius:10px; border:1px solid var(--line); font-size:17px; display:flex; gap:12px; }
+  .list div span { color:var(--dim); font-family:ui-monospace, Menlo, Consolas, monospace; min-width:2ch; }
+  .list div.cur { background:var(--red); color:#000; border-color:var(--red); font-weight:700; }
+  .list div.cur span { color:#000; }
+  .list div.arm { border-color:var(--red); }
+  .hint { font-size:12px; color:var(--dim); text-align:center; }
+  .gate { position:fixed; inset:0; background:#000; display:none; align-items:center; justify-content:center; text-align:center; padding:30px; font-size:18px; line-height:1.5; }
+  .gate.on { display:flex; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">SWTD AUDIO · <b>BR41NROD</b></div>
+    <div class="pill"><div class="rec pill" id="rec"><div class="dot"></div>REC</div><div class="dot" id="link"></div></div>
+  </div>
+  <div class="banner" id="lost"></div>
+
+  <div class="card">
+    <div class="label" id="pos"></div>
+    <div class="song" id="song"></div>
+    <div class="next" id="next"></div>
+  </div>
+
+  <div class="card clock">
+    <div>
+      <div class="label" id="clk"></div>
+      <div class="bpm" id="bpm">---.-</div>
+    </div>
+    <div class="beats" id="beats"><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <div class="row r3">
+    <button data-a="bpm" data-v="-1">−</button>
+    <button data-a="tap" data-t="tap"></button>
+    <button data-a="bpm" data-v="1">+</button>
+  </div>
+  <div class="row r2">
+    <button class="big" data-a="prev" data-t="prev"></button>
+    <button class="big" data-a="next" data-t="next"></button>
+  </div>
+  <button class="go" id="go" data-a="startstop"></button>
+  <button class="panic" data-a="panic" data-t="panic"></button>
+
+  <div class="card">
+    <div class="label" data-t="setlist"></div>
+    <div class="list" id="list"></div>
+  </div>
+  <div class="hint" data-t="hint"></div>
+
+  <div class="gate" id="gate" data-t="gate"></div>
+
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  let key = q.get('k') || '';
+  try { if (key) localStorage.setItem('br41nrod-k', key); else key = localStorage.getItem('br41nrod-k') || ''; } catch (e) {}
+  const $ = id => document.getElementById(id);
+  const L = {
+    en: { song: 'Song', next: 'Next: ', last: 'Last song of the set', clock: 'Master clock', playing: 'playing',
+          tap: 'TAP', prev: '◀ PREV', nextb: 'NEXT ▶', start: '▶ START', stop: '■ STOP', panic: 'PANIC',
+          setlist: 'Setlist · tap a song twice to jump', again: 'tap again', hint: 'Keep this page open. Same Wi-Fi as the laptop.',
+          lost: 'Lost: ', cable: ' — check the cable', connecting: 'Connecting…', gone: 'Connection lost…',
+          gate: 'Scan the QR code in BR41NROD (Rig tab → Phone remote) to connect this phone.' },
+    ru: { song: 'Песня', next: 'Далее: ', last: 'Последняя песня сета', clock: 'Мастер-клок', playing: 'играет',
+          tap: 'TAP', prev: '◀ НАЗАД', nextb: 'ДАЛЕЕ ▶', start: '▶ СТАРТ', stop: '■ СТОП', panic: 'ПАНИКА',
+          setlist: 'Сет-лист · нажмите песню дважды', again: 'ещё раз', hint: 'Не закрывайте страницу. Та же сеть Wi-Fi, что у ноутбука.',
+          lost: 'Потеряно: ', cable: ' — проверьте кабель', connecting: 'Подключение…', gone: 'Связь потеряна…',
+          gate: 'Отсканируйте QR-код в BR41NROD (вкладка «Сетап» → «Пульт на телефоне»), чтобы подключить телефон.' }
+  };
+  let lang = '';
+  try { lang = localStorage.getItem('br41nrod-lang') || ''; } catch (e) {}
+  if (!lang) lang = (navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  let T = L[lang] || L.en;
+  function applyLang(l) {
+    if (!L[l]) l = 'en';
+    lang = l; T = L[l];
+    try { localStorage.setItem('br41nrod-lang', l); } catch (e) {}
+    document.documentElement.lang = l;
+    document.querySelectorAll('[data-t]').forEach(e => { const k = e.dataset.t === 'next' ? 'nextb' : e.dataset.t; e.textContent = T[k]; });
+    lastList = '';
+  }
+  let armed = -1, armTimer = 0, lastList = '', fails = 0;
+  applyLang(lang);
+  $('song').textContent = T.connecting;
+  $('pos').textContent = T.song;
+  $('clk').textContent = T.clock;
+  if (!key) $('gate').classList.add('on');
+
+  function cmd(a, v) {
+    if (navigator.vibrate) navigator.vibrate(12);
+    fetch('/api/cmd?k=' + encodeURIComponent(key) + '&a=' + a + (v !== undefined ? '&v=' + v : ''), { cache: 'no-store' })
+      .then(poll).catch(() => {});
+  }
+
+  document.querySelectorAll('button[data-a]').forEach(b => {
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 140);
+      cmd(b.dataset.a, b.dataset.v);
+    });
+  });
+
+  function render(s) {
+    if (s.lang && s.lang !== lang) applyLang(s.lang);
+    $('song').textContent = s.song || '—';
+    $('pos').textContent = T.song + ' ' + String(s.index + 1).padStart(2, '0') + ' / ' + String(s.count).padStart(2, '0');
+    $('next').textContent = s.next ? T.next + s.next : T.last;
+    $('bpm').textContent = s.bpm.toFixed(1);
+    $('clk').textContent = s.running ? T.clock + ' · ' + T.playing : T.clock;
+    [...$('beats').children].forEach((d, i) => d.classList.toggle('on', s.running && s.beat === i + 1));
+    const go = $('go');
+    go.textContent = s.running ? T.stop : T.start;
+    go.classList.toggle('running', s.running);
+    $('rec').classList.toggle('on', !!s.rec);
+    const lost = $('lost');
+    lost.classList.toggle('on', s.lost.length > 0);
+    lost.textContent = s.lost.length ? T.lost + s.lost.join(', ') + T.cable : '';
+
+    const sig = s.songs.join('\n') + '|' + s.index + '|' + armed;
+    if (sig !== lastList) {
+      lastList = sig;
+      const list = $('list');
+      list.innerHTML = '';
+      s.songs.forEach((name, i) => {
+        const d = document.createElement('div');
+        if (i === s.index) d.className = 'cur'; else if (i === armed) d.className = 'arm';
+        const n = document.createElement('span'); n.textContent = String(i + 1).padStart(2, '0');
+        d.appendChild(n); d.appendChild(document.createTextNode(i === armed ? name + '  · ' + T.again : name));
+        d.addEventListener('click', () => {
+          if (armed === i) { armed = -1; cmd('song', i); }
+          else { armed = i; lastList = ''; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = -1; lastList = ''; }, 2500); render(s); }
+        });
+        list.appendChild(d);
+      });
+    }
+  }
+
+  function poll() {
+    return fetch('/api/state?k=' + encodeURIComponent(key), { cache: 'no-store' })
+      .then(r => { if (r.status === 403) { $('gate').classList.add('on'); throw 0; } return r.json(); })
+      .then(s => { fails = 0; $('link').classList.add('on'); $('gate').classList.remove('on'); render(s); })
+      .catch(() => { if (++fails > 2) { $('link').classList.remove('on'); $('song').textContent = T.gone; } });
+  }
+
+  poll();
+  setInterval(poll, 350);
+})();
+</script>
+</body>
+</html>

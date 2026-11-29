@@ -1,6 +1,7 @@
 #include "Session.h"
 
 #include "Describe.h"
+#include "Lang.h"
 
 namespace swtd::br41nrod
 {
@@ -8,13 +9,13 @@ namespace swtd::br41nrod
     {
         switch (a)
         {
-            case Action::nextSong:     return "Next song";
-            case Action::previousSong: return "Previous song";
-            case Action::startStop:    return "Start / stop";
-            case Action::stopAll:      return "Stop all";
-            case Action::panic:        return "Panic";
-            case Action::tapTempo:     return "Tap tempo";
-            case Action::muteDevice:   return "Mute device";
+            case Action::nextSong:     return TR ("Next song");
+            case Action::previousSong: return TR ("Previous song");
+            case Action::startStop:    return TR ("Start / stop");
+            case Action::stopAll:      return TR ("Stop all");
+            case Action::panic:        return TR ("Panic");
+            case Action::tapTempo:     return TR ("Tap tempo");
+            case Action::muteDevice:   return TR ("Mute device");
         }
         return {};
     }
@@ -92,6 +93,9 @@ namespace swtd::br41nrod
                 set (x, "low", z.lowNote); set (x, "high", z.highNote); set (x, "transpose", z.transpose);
                 set (x, "velMin", z.velMin); set (x, "velMax", z.velMax); set (x, "velCurve", z.velCurve);
                 set (x, "fixedVelocity", z.fixedVelocity); set (x, "pass", (int) z.passMask);
+                set (x, "chord", z.chord);
+                set (x, "arpMode", z.arp.mode); set (x, "arpRate", z.arp.rateTicks); set (x, "arpOctaves", z.arp.octaves);
+                set (x, "arpGate", z.arp.gatePercent); set (x, "arpLatch", z.arp.latch);
                 set (x, "ccMaps", arr (z.ccMaps, [] (const CcMap& m)
                 {
                     auto c = obj(); set (c, "from", (int) m.from); set (c, "to", (int) m.to); return c;
@@ -163,6 +167,12 @@ namespace swtd::br41nrod
                     return CcMap { (uint8_t) juce::jlimit (0, 127, geti (c, "from", 0)), (uint8_t) juce::jlimit (0, 127, geti (c, "to", 0)) };
                 });
                 if (z.ccMaps.size() > 8) z.ccMaps.resize (8);
+                z.chord = juce::jlimit (0, chordTypeCount() - 1, geti (x, "chord", 0));
+                z.arp.mode = juce::jlimit (0, ArpMode::count - 1, geti (x, "arpMode", 0));
+                z.arp.rateTicks = arpRate (arpRateIndexForTicks (geti (x, "arpRate", 6))).ticks;
+                z.arp.octaves = juce::jlimit (1, 4, geti (x, "arpOctaves", 1));
+                z.arp.gatePercent = juce::jlimit (5, 100, geti (x, "arpGate", 50));
+                z.arp.latch = getb (x, "arpLatch", false);
                 return z;
             });
             return song;
@@ -194,12 +204,12 @@ namespace swtd::br41nrod
 
     bool Session::load (const juce::File& f, Session& out, juce::String& error)
     {
-        if (! f.existsAsFile()) { error = "File not found"; return false; }
+        if (! f.existsAsFile()) { error = TR ("File not found"); return false; }
         juce::var v;
         auto result = juce::JSON::parse (f.loadFileAsString(), v);
         if (result.failed()) { error = result.getErrorMessage(); return false; }
         const auto format = gets (v, "format");
-        if (format != "swtd.br41nrod.session" && format != "swtd.mididoctor.session") { error = "Not a BR41NROD setlist"; return false; }
+        if (format != "swtd.br41nrod.session" && format != "swtd.mididoctor.session") { error = TR ("Not a BR41NROD setlist"); return false; }
         out = fromVar (v);
         return true;
     }

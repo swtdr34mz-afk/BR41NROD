@@ -81,6 +81,7 @@ namespace swtd::br41nrod
           }))
     {
         scratch.reserve (8192);
+        router.setArpBank (&arps);
         timeline.start (nowMs(), 120.0);
         clockTimer = std::make_unique<ClockTimer> (*this);
         clockTimer->startTimer (1);
@@ -293,6 +294,7 @@ namespace swtd::br41nrod
 
     int MidiEngine::sendPanic()
     {
+        arps.releaseAll (sink);   // latched arps stop too
         int sent = 0;
         for (int i = 0; i < numPorts.load(); ++i)
         {
@@ -382,11 +384,23 @@ namespace swtd::br41nrod
         return now < transportStartMs ? 0 : timeline.tickAt (now);
     }
 
+    double MidiEngine::barStartBefore (double ms) const
+    {
+        if (! transportRunning.load()) return ms;
+        const juce::SpinLock::ScopedLockType sl (clockLock);
+        if (ms < transportStartMs) return ms;
+        const int64_t tick = timeline.tickAt (ms);
+        const int64_t barTick = (tick / (4 * ClockTimeline::ppqn)) * (4 * ClockTimeline::ppqn);
+        return timeline.tickTime (barTick);
+    }
+
     void MidiEngine::clockTick()
     {
         const juce::SpinLock::ScopedLockType sl (clockLock);
         const double now = nowMs();
         const bool running = transportRunning.load();
+
+        arps.process (timeline.tickPosition (now), sink);
 
         for (auto& d : clockDests)
         {

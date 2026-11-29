@@ -8,6 +8,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include "Arp.h"
 #include "Clock.h"
 #include "MidiEvent.h"
 #include "Routing.h"
@@ -57,6 +58,11 @@ namespace swtd::br41nrod
         // ---- Routing ------------------------------------------------------------------
         void setRouteTable (RouteTable t) { router.setTable (std::move (t)); }
 
+        // ---- Chords & arpeggiators (message thread) --------------------------------------
+        void configureArp (int slot, const ArpSettings& s, int dstPort, int channel0) { arps.configure (slot, s, dstPort, channel0, sink); }
+        void disableArpsExcept (const std::array<bool, ArpBank::numSlots>& keep) { arps.disableAllExcept (keep, sink); }
+        bool isArpSounding (int slot) const { return arps.isSounding (slot); }
+
         // ---- Master clock (message thread) ---------------------------------------------
         void setClockDestinations (std::vector<ClockDestination> d);
         void setClockSendWhileStopped (bool b);
@@ -67,6 +73,7 @@ namespace swtd::br41nrod
         void stopTransport();
         bool isTransportRunning() const { return transportRunning.load(); }
         int64_t ticksSinceStart() const;   // -1 when stopped
+        double barStartBefore (double ms) const;   // start of the 4/4 bar that contains `ms` (ms itself when stopped)
 
         std::function<void()> onPortsChanged;            // message thread
         std::function<void (const MidiEvent&)> onSent;   // message thread
@@ -89,11 +96,12 @@ namespace swtd::br41nrod
         juce::StringArray disabledNames;
         std::vector<MidiEvent> scratch;
 
+        ArpBank arps;
         Router router;
         Router::Sink sink { &MidiEngine::routerSink, this };
 
         // Master clock state (shared with the clock thread under clockLock)
-        juce::SpinLock clockLock;
+        mutable juce::SpinLock clockLock;
         ClockTimeline timeline;
         struct DestState { int port; double delayMs; int64_t nextTick; bool pendingStart; };
         std::vector<DestState> clockDests;

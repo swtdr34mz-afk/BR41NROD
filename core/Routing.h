@@ -6,6 +6,8 @@
 // The table is built on the message thread and swapped in atomically.
 // process() runs on the MIDI input thread: no locks, no allocation.
 
+#include "MidiSink.h"
+
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -40,6 +42,8 @@ namespace swtd::br41nrod
         uint32_t passMask = Pass::performance;
         std::array<CcMap, 8> ccMaps {};
         int numCcMaps = 0;
+        int chord = 0;               // chordShape() index, 0 = single note
+        int arpSlot = -1;            // ArpBank slot that plays this zone's notes, -1 = play directly
     };
 
     struct Trigger                   // a message that drives the app and is not passed on
@@ -60,17 +64,18 @@ namespace swtd::br41nrod
     uint8_t applyVelocity (const Route& r, int velocity);
     bool matchesTrigger (const Trigger& t, int srcPort, const uint8_t* bytes, int size);
 
+    class ArpBank;
+
     class Router
     {
     public:
-        struct Sink
-        {
-            void (*send) (void* context, int dstPort, const uint8_t* bytes, int size) = nullptr;
-            void* context = nullptr;
-        };
+        using Sink = MidiSink;
 
         Router();
         ~Router();
+
+        // Set once before any MIDI flows. Zones with an arpSlot hand their notes to it.
+        void setArpBank (ArpBank* bank) noexcept { arps = bank; }
 
         // Message thread. Waits briefly until no MIDI thread uses the previous table.
         void setTable (RouteTable table);
@@ -85,8 +90,12 @@ namespace swtd::br41nrod
         int heldTargetCount() const noexcept;
 
     private:
+        // dst >= arpTarget means "arp slot (dst - arpTarget)" instead of an output port.
+        static constexpr int arpTarget = 128;
         struct Target { uint8_t dst, channel, note; };
-        struct Held { uint8_t count = 0; std::array<Target, 6> targets {}; };
+        struct Held { uint8_t count = 0; std::array<Target, 12> targets {}; };   // e.g. 4-note chord x 3 layers
+
+        ArpBank* arps = nullptr;
 
         std::atomic<RouteTable*> table { nullptr };
         std::atomic<int> readers { 0 };

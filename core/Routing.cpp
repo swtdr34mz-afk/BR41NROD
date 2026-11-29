@@ -1,4 +1,5 @@
 #include "Routing.h"
+#include "Arp.h"
 
 #include <cmath>
 #include <thread>
@@ -50,6 +51,11 @@ namespace swtd::br41nrod
         for (int i = 0; i < h.count; ++i)
         {
             const auto& t = h.targets[(size_t) i];
+            if (t.dst >= arpTarget)
+            {
+                if (arps != nullptr) arps->keyUp (t.dst - arpTarget, t.note, sink);
+                continue;
+            }
             const uint8_t msg[3] = { (uint8_t) (0x80 | (t.channel & 0x0F)), t.note, 0 };
             sink.send (sink.context, t.dst, msg, 3);
         }
@@ -133,35 +139,56 @@ namespace swtd::br41nrod
 
                 uint8_t out[3] = { (uint8_t) (type | outCh0), n > 1 ? b[1] : (uint8_t) 0, n > 2 ? b[2] : (uint8_t) 0 };
 
-                if (type == 0x90 || type == 0xA0) // note-based: zone and transpose
+                if (type == 0xA0) // poly aftertouch: zone and transpose, root note only
                 {
                     if (n < 3 || b[1] < r.lowNote || b[1] > r.highNote) continue;
                     const int note = b[1] + r.transpose;
                     if (note < 0 || note > 127) continue;
                     out[1] = (uint8_t) note;
+                    sink.send (sink.context, r.dstPort, out, 3);
+                }
+                else if (type == 0x90) // note on: zone, layer, transpose, chord, arp
+                {
+                    if (n < 3 || b[1] < r.lowNote || b[1] > r.highNote) continue;
+                    if (b[2] < r.velMin || b[2] > r.velMax) continue; // layer window
+                    const uint8_t vel = applyVelocity (r, b[2]);
+                    const auto& shape = chordShape (r.chord);
+                    const bool viaArp = r.arpSlot >= 0 && r.arpSlot < ArpBank::numSlots && arps != nullptr;
+                    auto& h = slot (srcPort, ch0, b[1]);
 
-                    if (type == 0x90)
+                    for (int k = 0; k < shape.count; ++k)
                     {
-                        if (b[2] < r.velMin || b[2] > r.velMax) continue; // layer window
-                        out[2] = applyVelocity (r, b[2]);
-                        auto& h = slot (srcPort, ch0, b[1]);
+                        const int note = b[1] + r.transpose + shape.steps[(size_t) k];
+                        if (note < 0 || note > 127) continue;
+                        const auto dst = (uint8_t) (viaArp ? arpTarget + r.arpSlot : r.dstPort);
+                        const auto chan = (uint8_t) (viaArp ? 0 : outCh0);
+
                         // Retrigger of a held note: release the previous copy on this target first.
                         for (int i = 0; i < h.count; ++i)
-                            if (h.targets[(size_t) i].dst == r.dstPort && h.targets[(size_t) i].note == note
-                                && h.targets[(size_t) i].channel == outCh0)
+                            if (h.targets[(size_t) i].dst == dst && h.targets[(size_t) i].note == note
+                                && h.targets[(size_t) i].channel == chan)
                             {
-                                const uint8_t off[3] = { (uint8_t) (0x80 | outCh0), (uint8_t) note, 0 };
-                                sink.send (sink.context, r.dstPort, off, 3);
+                                if (! viaArp)
+                                {
+                                    const uint8_t off[3] = { (uint8_t) (0x80 | outCh0), (uint8_t) note, 0 };
+                                    sink.send (sink.context, r.dstPort, off, 3);
+                                }
                                 h.targets[(size_t) i] = h.targets[(size_t) (h.count - 1)];
                                 --h.count;
                                 break;
                             }
-                        if (h.count < (int) h.targets.size())
-                            h.targets[(size_t) h.count++] = { (uint8_t) r.dstPort, (uint8_t) outCh0, (uint8_t) note };
+                        if (h.count >= (int) h.targets.size())
+                            break; // too many layers/chord notes on one key: skip rather than risk a hanging note
+                        h.targets[(size_t) h.count++] = { dst, chan, (uint8_t) note };
+
+                        if (viaArp)
+                            arps->keyDown (r.arpSlot, (uint8_t) note, vel, 0.0, sink);
                         else
-                            continue; // more than 6 layers on one key: skip rather than risk a hanging note
+                        {
+                            const uint8_t on[3] = { (uint8_t) (0x90 | outCh0), (uint8_t) note, vel };
+                            sink.send (sink.context, r.dstPort, on, 3);
+                        }
                     }
-                    sink.send (sink.context, r.dstPort, out, 3);
                 }
                 else if (type == 0xB0)
                 {

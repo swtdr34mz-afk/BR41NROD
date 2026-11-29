@@ -25,7 +25,8 @@ namespace swtd::br41nrod
         ZoneRow (AppCore&, int zoneIndex);
         void paint (juce::Graphics&) override;
         void resized() override;
-        static constexpr int height = 168;
+        static constexpr int height = 226;
+        void updateLed();
 
     private:
         Zone& zone();
@@ -35,11 +36,18 @@ namespace swtd::br41nrod
 
         juce::TextEditor name, ccMaps;
         juce::ComboBox src, srcCh, dst, dstCh;
-        Stepper low { "Low key", 0, 127, 0 }, high { "High key", 0, 127, 127 }, transpose { "Transpose", -48, 48, 0 },
-                velMin { "Vel min", 1, 127, 1 }, velMax { "Vel max", 1, 127, 127 }, curve { "Vel curve", -100, 100, 0 },
-                fixed { "Fixed vel", 0, 127, 0 };
-        juce::TextButton learn { "Learn range" }, remove { juce::String::fromUTF8 ("✕") };
+        Stepper low { TR ("Low key"), 0, 127, 0 }, high { TR ("High key"), 0, 127, 127 }, transpose { TR ("Transpose"), -48, 48, 0 },
+                velMin { TR ("Vel min"), 1, 127, 1 }, velMax { TR ("Vel max"), 1, 127, 127 }, curve { TR ("Vel curve"), -100, 100, 0 },
+                fixed { TR ("Fixed vel"), 0, 127, 0 };
+        juce::TextButton learn { TR ("Learn range") }, remove { juce::String::fromUTF8 ("✕") };
         juce::OwnedArray<juce::TextButton> passButtons;
+
+        // One-finger chords and arpeggiator
+        LabelledCombo chord { TR ("Chord") }, arpMode { TR ("Arpeggiator") }, arpRate { TR ("Rate (synced)") };
+        Stepper octaves { TR ("Octaves"), 1, 4, 1 }, gate { TR ("Gate"), 5, 100, 50 };
+        juce::TextButton latch;
+        bool ledOn = false;
+        void updateArpEnablement();
     };
 
     class ControlRow : public juce::Component
@@ -61,6 +69,7 @@ namespace swtd::br41nrod
     public:
         explicit ZonesPage (AppCore&);
         ~ZonesPage() override;
+        void scrollToZone (int i) { if (i >= 0 && i < zoneRows.size()) zoneView.setViewPosition (0, zoneRows[i]->getY()); }
         void paint (juce::Graphics&) override;
         void resized() override;
 
@@ -76,7 +85,7 @@ namespace swtd::br41nrod
         juce::Component zoneHolder, controlHolder;
         juce::OwnedArray<ZoneRow> zoneRows;
         juce::OwnedArray<ControlRow> controlRows;
-        juce::TextButton addZone { "+ Zone" }, copyZones { "Copy from previous song" }, learnControl { "+ Learn control" };
+        juce::TextButton addZone { TR ("+ Zone") }, copyZones { TR ("Copy from previous song") }, learnControl { TR ("+ Learn control") };
         juce::String lastSignature;
         juce::Rectangle<int> keyboardArea, zonesArea, controlsArea;
     };

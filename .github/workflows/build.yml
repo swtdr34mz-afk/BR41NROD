@@ -1,18 +1,40 @@
 name: Build
 
-# Builds BR41NROD for Windows (x64) and macOS (Universal: Intel + Apple Silicon)
-# on every push and pull request. Releases are only made from a version tag (v1.2.3),
-# so prototypes never go public by accident.
+# Builds BR41NROD for Windows (x64), macOS (Universal: Intel + Apple Silicon) and Linux (x64)
+# on every push and pull request.
+#
+# Releases happen by themselves: when main gets a version number (CMakeLists.txt) that has
+# no release yet, the three downloads are published as release v<version> with the notes
+# from RELEASE_NOTES.md. Pull requests only build and test, they never publish.
 
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 -oE 'VERSION [0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | cut -d' ' -f2)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          RELEASE=false
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            if [ -z "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then RELEASE=true; fi
+          fi
+          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+          echo "Version $VERSION, release: $RELEASE"
+
   build:
+    needs: version
     strategy:
       fail-fast: false
       matrix:
@@ -21,23 +43,34 @@ jobs:
             name: Windows
           - os: macos-latest
             name: macOS
+          - os: ubuntu-22.04
+            name: Linux
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
 
     steps:
       - uses: actions/checkout@v4
 
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
+
       - name: Configure
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then
             cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
-          else
+          elif [ "${{ runner.os }}" = "Windows" ]; then
             cmake -S . -B build -A x64
+          else
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           fi
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 4
 
       - name: Core tests
         run: ctest --test-dir build -C Release --output-on-failure
@@ -45,36 +78,62 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          VERSION=$(grep -m1 -oE 'VERSION [0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | cut -d' ' -f2)
-          mkdir -p dist
+          VERSION="${{ needs.version.outputs.version }}"
+          mkdir -p dist pkg/BR41NROD
+          cp README.md "pkg/BR41NROD/README.txt"
           if [ "${{ runner.os }}" = "macOS" ]; then
             APP=$(find build -name "BR41NROD.app" -maxdepth 4 | head -1)
             ditto -c -k --keepParent "$APP" "dist/BR41NROD-$VERSION-macOS.zip"
-          else
+          elif [ "${{ runner.os }}" = "Windows" ]; then
             EXE=$(find build -name "BR41NROD.exe" | head -1)
-            mkdir -p "pkg/BR41NROD"
             cp "$EXE" "pkg/BR41NROD/"
-            cp README.md "pkg/BR41NROD/README.txt"
             (cd pkg && 7z a "../dist/BR41NROD-$VERSION-Windows.zip" "BR41NROD" > /dev/null)
+          else
+            BIN=$(find build -path "*BR41NROD_artefacts*" -type f -name "BR41NROD" | head -1)
+            cp "$BIN" "pkg/BR41NROD/"
+            chmod +x "pkg/BR41NROD/BR41NROD"
+            tar -C pkg -czf "dist/BR41NROD-$VERSION-Linux-x64.tar.gz" BR41NROD
           fi
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: BR41NROD-${{ matrix.name }}
-          path: dist/*.zip
+          path: dist/*
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [ version, build ]
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_BR41NROD }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.zip
+          tag_name: v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: BR41NROD ${{ needs.version.outputs.version }}
+          body_path: RELEASE_NOTES.md
+          files: dist/*
+
+      # Announce in Discord: one intro line, the "New in" part of the release notes, the download link.
+      # Needs the repository secret DISCORD_WEBHOOK_BR41NROD (a webhook of the channel). Skipped without it.
+      - name: Discord announcement
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        if: env.WEBHOOK != ''
+        shell: bash
+        run: |
+          NEW=$(awk '/^## New in/{on=1; next} /^## /{on=0} on' RELEASE_NOTES.md | sed '/^[[:space:]]*$/d')
+          MSG=$(printf '**BR41NROD %s is out** – the free brain for your DAWless rig (Windows, macOS, Linux).\n\n%s\n\n**Download:** https://github.com/%s/releases/tag/v%s' \
+                "$VERSION" "$NEW" "$GITHUB_REPOSITORY" "$VERSION")
+          MSG=$(printf '%s' "$MSG" | head -c 1990)
+          jq -n --arg c "$MSG" '{content: $c, username: "BR41NROD", allowed_mentions: {parse: []}}' > payload.json
+          curl -fsS -H "Content-Type: application/json" -d @payload.json "$WEBHOOK"
