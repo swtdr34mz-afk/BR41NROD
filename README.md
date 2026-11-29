@@ -26,6 +26,12 @@ Spoken "brainrod". Free, offline, no account, no tracking. Windows, macOS and Li
   chord, locked to the master clock: Up, Down, Up/Down, Random, As played, 1/4 to 1/32 with triplets,
   1–4 octaves, gate, latch.
 
+## Languages
+
+English and Russian (Русский): Menu → *Language / Язык*. On first start BR41NROD follows the language
+of your computer. The phone remote switches with it. Texts live in `app/Lang_ru.inc`; MIDI message names in
+the Monitor stay in standard MIDI terms (Note On, Control Change …).
+
 ## Rig: the laptop as hub
 
 - **Setlist:** songs with tempo, program changes and keyboard zones. Changing the song sends every

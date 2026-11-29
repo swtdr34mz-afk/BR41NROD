@@ -18,7 +18,7 @@ namespace swtd::br41nrod
     private:
         Soundcheck& check;
         const int index;
-        juce::TextButton heard { "Heard it" }, silent { "Silent" }, again { "Test" };
+        juce::TextButton heard { TR ("Heard it") }, silent { TR ("Silent") }, again { TR ("Test") };
         std::array<juce::Rectangle<int>, 5> cells;
     };
 
@@ -40,7 +40,7 @@ namespace swtd::br41nrod
         void layoutRows();
 
         AppCore& core;
-        juce::TextButton runButton { "RUN SOUNDCHECK" }, stopButton { "Stop" };
+        juce::TextButton runButton { TR ("RUN SOUNDCHECK") }, stopButton { TR ("Stop") };
         juce::Viewport view;
         juce::Component holder;
         juce::OwnedArray<CheckRow> rows;

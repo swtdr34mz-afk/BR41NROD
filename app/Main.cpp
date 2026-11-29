@@ -14,7 +14,7 @@ namespace swtd::br41nrod
             : DocumentWindow (name, colours::background, DocumentWindow::allButtons), settings (s)
         {
             setUsingNativeTitleBar (true);
-            setContentOwned (new MainComponent (settings), true);
+            buildContent();
             setResizable (true, true);
             setResizeLimits (1180, 620, 10000, 10000);
 
@@ -41,6 +41,19 @@ namespace swtd::br41nrod
         }
 
     private:
+        void buildContent()
+        {
+            auto* content = new MainComponent (settings);
+            content->onLanguageChanged = [this]
+            {
+                const auto bounds = getBounds();
+                clearContentComponent();   // closes the old interface (saves the setlist) before the new one opens the ports
+                buildContent();
+                setBounds (bounds);
+            };
+            setContentOwned (content, false);
+        }
+
         void rememberState()
         {
             if (isVisible() && ! isMinimised())
@@ -79,11 +92,14 @@ namespace swtd::br41nrod
                 properties.closeFiles();
                 properties.setStorageParameters (o);
                 settings = properties.getUserSettings();
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Settings reset",
-                    "Your BR41NROD settings could not be read, so the defaults are used. A copy was kept next to the settings file.");
+                lang::set (lang::fromCode ({}));
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, TR ("Settings reset"),
+                    TR ("Your BR41NROD settings could not be read, so the defaults are used. A copy was kept next to the settings file."));
             }
 
+            lang::set (lang::fromCode (settings->getValue ("language")));
            #if BR41NROD_SELFTEST
+            if (auto lng = juce::SystemStats::getEnvironmentVariable ("BR41NROD_LANG", {}); lng.isNotEmpty()) lang::set (lang::fromCode (lng));
             if (auto scale = juce::SystemStats::getEnvironmentVariable ("BR41NROD_SCALE", {}).getFloatValue(); scale > 0.5f)
                 juce::Desktop::getInstance().setGlobalScaleFactor (scale);
            #endif

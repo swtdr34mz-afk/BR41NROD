@@ -7,6 +7,7 @@
 - **Show recorder:** everything you play is saved as MIDI, one .mid file per song, lined up with the bars of the master clock. Written to disk every 10 seconds while you play. Documents → BR41NROD Recordings.
 - **One-finger chords per zone:** Major, Minor, 7, Maj7, Min7, Min9, Add9, Sus2/4, Dim, Power, Fifths, Octave, Stack 4.
 - **Arpeggiator per zone, locked to the master clock:** Up, Down, Up/Down, Random, As played. 1/4 to 1/32 with triplets, 1–4 octaves, gate, latch. Panic stops latched arps too.
+- **Russian interface (Русский):** Menu → Language. Chosen automatically when your computer runs in Russian. The phone remote follows.
 - Linux build (x64) next to Windows and macOS.
 - Menu: Discord for bugs and ideas, Ko-fi.
 

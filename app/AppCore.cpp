@@ -16,8 +16,8 @@ namespace swtd::br41nrod
         if (sessionFile().existsAsFile() && ! Session::load (sessionFile(), session, error))
         {
             sessionFile().copyFileTo (sessionFile().withFileExtension (".broken.json"));
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Setlist could not be read",
-                "BR41NROD started with an empty setlist. A copy of the old file was kept next to it.\n\n" + error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, TR ("Setlist could not be read"),
+                TR ("BR41NROD started with an empty setlist. A copy of the old file was kept next to it.") + "\n\n" + error);
         }
 
        #if BR41NROD_SELFTEST
@@ -40,7 +40,7 @@ namespace swtd::br41nrod
         recorder.setEnabled (settings.getBoolValue ("recordShow", true));
         recorder.onSaved = [this] (const juce::File& f)
         {
-            if (onNotice) onNotice ("Recorded: " + f.getFileName());
+            if (onNotice) onNotice (TRF ("Recorded: {0}", f.getFileName()));
         };
 
         remote.onCommand = [this] (const juce::String& a, double v) { handleRemote (a, v); };
@@ -158,8 +158,8 @@ namespace swtd::br41nrod
             if (engine.sendTo (port, juce::MidiMessage::programChange (pc.channel, pc.program))) ++sent;
         }
         sessionChanged (true);
-        if (onNotice) onNotice (juce::String (index + 1) + " · " + song.name + " · " + juce::String (song.bpm, 1) + " BPM"
-                                + (sent > 0 ? juce::String::fromUTF8 (" · ") + juce::String (sent) + " program changes" : juce::String()));
+        if (onNotice) onNotice (juce::String (index + 1) + juce::String::fromUTF8 (" · ") + song.name + juce::String::fromUTF8 (" · ") + juce::String (song.bpm, 1) + " " + TR ("BPM")
+                                + (sent > 0 ? juce::String::fromUTF8 (" · ") + TRN (sent, "{0} program change", "{0} program changes") : juce::String()));
     }
 
     void AppCore::setSongTempo (double bpm)
@@ -181,13 +181,13 @@ namespace swtd::br41nrod
         if (! remote.start (4141, key))
         {
             settings.setValue ("phoneRemote", false);
-            if (onNotice) onNotice ("Phone remote could not start: no free network port (4141-4150)");
+            if (onNotice) onNotice (TR ("Phone remote could not start: no free network port (4141-4150)"));
         }
         else
         {
             remote.setState (remoteState());
             if (remote.address().isEmpty() && onNotice)
-                onNotice ("Phone remote is on, but this computer is not on a network yet. Join a Wi-Fi or your phone's hotspot.");
+                onNotice (TR ("Phone remote is on, but this computer is not on a network yet. Join a Wi-Fi or your phone's hotspot."));
         }
         sendChangeMessage();
     }
@@ -196,7 +196,7 @@ namespace swtd::br41nrod
     {
         settings.setValue ("remoteKey", RemoteServer::makeKey());
         if (remote.isRunning()) setPhoneRemote (true);
-        if (onNotice) onNotice ("New phone link created. Phones need to scan the new QR code.");
+        if (onNotice) onNotice (TR ("New phone link created. Phones need to scan the new QR code."));
     }
 
     void AppCore::handleRemote (const juce::String& a, double v)
@@ -207,7 +207,7 @@ namespace swtd::br41nrod
         else if (a == "tap") tapTempo();
         else if (a == "bpm") setSongTempo (std::round ((engine.getTempo() + juce::jlimit (-10.0, 10.0, v)) * 10.0) / 10.0);
         else if (a == "nudge") engine.nudgeClock (juce::jlimit (-50.0, 50.0, v));
-        else if (a == "panic") { panic(); if (onNotice) onNotice ("Panic from the phone remote"); }
+        else if (a == "panic") { panic(); if (onNotice) onNotice (TR ("Panic from the phone remote")); }
         else if (a == "song") selectSong ((int) v);
         remote.setState (remoteState());
         sendChangeMessage();
@@ -236,6 +236,7 @@ namespace swtd::br41nrod
           << ",\"running\":" << (engine.isTransportRunning() ? "true" : "false")
           << ",\"beat\":" << (ticks >= 0 ? bb.beat : 0) << ",\"bar\":" << (ticks >= 0 ? (int) bb.bar : 0)
           << ",\"rec\":" << (recorder.isTaking() ? "true" : "false")
+          << ",\"lang\":\"" << lang::code() << "\""
           << ",\"lost\":[" << lost << "],\"songs\":[" << songs << "]}";
         return j;
     }
@@ -244,8 +245,8 @@ namespace swtd::br41nrod
     {
         recorder.setEnabled (b);
         settings.setValue ("recordShow", b);
-        if (onNotice) onNotice (b ? "Show recorder on: every song you play is saved as a MIDI file"
-                                  : "Show recorder off");
+        if (onNotice) onNotice (b ? TR ("Show recorder on: every song you play is saved as a MIDI file")
+                                  : TR ("Show recorder off"));
         sendChangeMessage();
     }
 
@@ -271,7 +272,7 @@ namespace swtd::br41nrod
     int AppCore::panic()
     {
         const int n = engine.sendPanic();
-        if (onNotice) onNotice (n > 0 ? "Panic sent to every output" : "Panic: no output is open");
+        if (onNotice) onNotice (n > 0 ? TR ("Panic sent to every output") : TR ("Panic: no output is open"));
         return n;
     }
 
@@ -469,7 +470,7 @@ namespace swtd::br41nrod
         if (saveCountdown > 0 && --saveCountdown == 0)
         {
             if (! session.save (sessionFile()) && onNotice)
-                onNotice ("Could not save the setlist to " + sessionFile().getFullPathName());
+                onNotice (TRF ("Could not save the setlist to {0}", sessionFile().getFullPathName()));
         }
     }
 
@@ -478,7 +479,7 @@ namespace swtd::br41nrod
     juce::String AppCore::portName (int index) const
     {
         for (const auto& p : ports) if (p.index == index) return p.name;
-        return "Port " + juce::String (index);
+        return TRF ("Port {0}", index);
     }
 
     juce::StringArray AppCore::inputNames() const

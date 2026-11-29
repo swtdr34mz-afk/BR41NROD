@@ -39,9 +39,9 @@ namespace swtd::br41nrod
     private:
         void timerCallback() override;
         AppCore& core;
-        BigButton prev { juce::String::fromUTF8 ("◀ PREV") }, next { juce::String::fromUTF8 ("NEXT SONG ▶"), false, true },
-                  stop { juce::String::fromUTF8 ("■ STOP ALL") }, start { juce::String::fromUTF8 ("▶ START") },
-                  panic { "PANIC", true }, leave { "Esc  leave" };
+        BigButton prev { TR ("◀ PREV") }, next { TR ("NEXT SONG ▶"), false, true },
+                  stop { TR ("■ STOP ALL") }, start { TR ("▶ START") },
+                  panic { TR ("PANIC"), true }, leave { TR ("Esc  leave") };
         bool locked = true;
         double lHeldSince = 0;
         bool lWasDown = false;

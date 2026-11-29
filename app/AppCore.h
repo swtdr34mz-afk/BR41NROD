@@ -7,6 +7,7 @@
 #include "Analyzers.h"
 #include "Describe.h"
 #include "EventLog.h"
+#include "Lang.h"
 #include "MidiEngine.h"
 #include "RemoteServer.h"
 #include "Session.h"

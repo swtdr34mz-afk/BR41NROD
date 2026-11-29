@@ -37,7 +37,7 @@ namespace swtd::br41nrod
         void paint (juce::Graphics&) override;
         void resized() override;
 
-        juce::TextButton copyButton { "Copy hex" }, resendButton { juce::String::fromUTF8 ("Send to output…") };
+        juce::TextButton copyButton { TR ("Copy hex") }, resendButton { TR ("Send to output…") };
 
     private:
         bool hasEvent = false;
@@ -89,7 +89,8 @@ namespace swtd::br41nrod
         juce::TableListBox table { "Monitor", this };
         Inspector inspector;
         juce::OwnedArray<juce::TextButton> filterButtons;
-        juce::TextButton pauseButton { "Pause" }, clearButton { "Clear" }, stuckButton;
+        juce::TextButton pauseButton { TR ("Pause") }, clearButton { TR ("Clear") }, stuckButton;
+        bool hasClock = false;
         juce::String statusText, clockText;
         int stuckCount = -1;
         juce::Rectangle<int> filterArea, statusArea, ledArea;

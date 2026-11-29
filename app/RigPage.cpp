@@ -6,6 +6,8 @@
 
 namespace swtd::br41nrod
 {
+    static const std::array<const char*, 6> roleNames { "Synth", "Sampler", "Drum machine", "Sequencer", "Effect", "Other" };
+
     using namespace swtd::colours;
 
     // =====================================================================================
@@ -14,11 +16,16 @@ namespace swtd::br41nrod
 
     DeviceTile::DeviceTile (AppCore& c, const juce::String& name) : portName (name), core (c)
     {
-        role.addItemList ({ "Synth", "Sampler", "Drum machine", "Sequencer", "Effect", "Other" }, 1);
-        role.onChange = [this] { core.session.device (portName).role = role.getText(); core.sessionChanged (false); };
+        for (int i = 0; i < (int) roleNames.size(); ++i) role.addItem (TR (roleNames[(size_t) i]), i + 1);   // stored in English
+        role.onChange = [this]
+        {
+            const int i = role.getSelectedId() - 1;
+            if (i >= 0 && i < (int) roleNames.size()) core.session.device (portName).role = roleNames[(size_t) i];
+            core.sessionChanged (false);
+        };
         addAndMakeVisible (role);
 
-        channel.setTooltip ("MIDI channel this device listens on (used for program changes)");
+        channel.setTooltip (TR ("MIDI channel this device listens on (used for program changes)"));
         channel.onChange = [this] (int v)
         {
             core.session.device (portName).channel = v;
@@ -27,7 +34,7 @@ namespace swtd::br41nrod
         };
 
         program.textFromValue = [] (int v) { return v == 0 ? juce::String::fromUTF8 ("—") : juce::String (v); };
-        program.setTooltip ("Program sent to this device when the current song starts (— = none)");
+        program.setTooltip (TR ("Program sent to this device when the current song starts (— = none)"));
         program.onChange = [this] (int v)
         {
             auto& song = core.session.song();
@@ -46,15 +53,15 @@ namespace swtd::br41nrod
             core.sessionChanged (false);
         };
 
-        offset.textFromValue = [] (int v) { return (v > 0 ? "+" : "") + juce::String (v) + " ms"; };
-        offset.setTooltip ("Shift this device's clock. Positive = later, negative = earlier. Use it when a device plays late.");
+        offset.textFromValue = [] (int v) { return (v > 0 ? "+" : "") + juce::String (v) + " " + TR ("ms"); };
+        offset.setTooltip (TR ("Shift this device's clock. Positive = later, negative = earlier. Use it when a device plays late."));
         offset.onChange = [this] (int v) { core.session.device (portName).clockOffsetMs = v; core.sessionChanged (true); };
 
-        styleToggle (clockButton, "Clock");
-        clockButton.setTooltip ("Send the master clock to this device");
+        styleToggle (clockButton, TR ("Clock"));
+        clockButton.setTooltip (TR ("Send the master clock to this device"));
         clockButton.onClick = [this] { core.session.device (portName).clockOn = clockButton.getToggleState(); core.sessionChanged (true); };
 
-        styleToggle (muteButton, "Mute");
+        styleToggle (muteButton, TR ("Mute"));
         muteButton.getProperties().set ("edge", juce::Colour (0xff4a3a1a).toString());
         muteButton.onClick = [this]
         {
@@ -63,7 +70,7 @@ namespace swtd::br41nrod
             muteButton.setToggleState (! on, juce::dontSendNotification);
         };
 
-        notesOffButton.setTooltip ("All notes off on all 16 channels of this device");
+        notesOffButton.setTooltip (TR ("All notes off on all 16 channels of this device"));
         notesOffButton.onClick = [this]
         {
             if (auto idx = core.engine.findPortByName (portName, false); idx >= 0)
@@ -96,7 +103,11 @@ namespace swtd::br41nrod
         const auto* d = core.session.findDevice (portName);
         const DeviceSettings defaults;
         const auto& dev = d != nullptr ? *d : defaults;
-        role.setText (dev.role, juce::dontSendNotification);
+        {
+            int id = 0;
+            for (int i = 0; i < (int) roleNames.size(); ++i) if (dev.role == roleNames[(size_t) i]) id = i + 1;
+            if (id > 0) role.setSelectedId (id, juce::dontSendNotification); else role.setText (dev.role, juce::dontSendNotification);
+        }
         channel.setValue (dev.channel);
         offset.setValue ((int) dev.clockOffsetMs);
         clockButton.setToggleState (dev.clockOn, juce::dontSendNotification);
@@ -141,7 +152,7 @@ namespace swtd::br41nrod
         const bool active = online && core.now - last < 120.0;
 
         auto top = r.removeFromTop (16);
-        drawLabel (g, online ? (muted ? "Muted" : "Online") : "Offline", top, juce::Justification::centredLeft,
+        drawLabel (g, online ? (muted ? TR ("Muted") : TR ("Online")) : TR ("Offline"), top, juce::Justification::centredLeft,
                    ! online ? danger : (muted ? warn : label));
         drawLed (g, { (float) top.getRight() - 4.0f, (float) top.getCentreY() }, 7.0f, online ? good : danger, active || ! online);
 
@@ -170,13 +181,13 @@ namespace swtd::br41nrod
 
         addSong.onClick = [this]
         {
-            Song s; s.name = "Song " + juce::String ((int) core.session.songs.size() + 1); s.bpm = core.session.song().bpm;
+            Song s; s.name = TRF ("Song {0}", (int) core.session.songs.size() + 1); s.bpm = core.session.song().bpm;
             core.session.songs.insert (core.session.songs.begin() + core.session.currentSong + 1, s);
             core.selectSong (core.session.currentSong + 1);
         };
         dupSong.onClick = [this]
         {
-            auto s = core.session.song(); s.name << " (copy)";
+            auto s = core.session.song(); s.name << " " << TR ("(copy)");
             core.session.songs.insert (core.session.songs.begin() + core.session.currentSong + 1, s);
             core.selectSong (core.session.currentSong + 1);
         };
@@ -185,8 +196,8 @@ namespace swtd::br41nrod
         {
             if (core.session.songs.size() <= 1) return;
             juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
-                .withTitle ("Delete song").withMessage ("Delete \"" + core.session.song().name + "\"?")
-                .withButton ("Delete").withButton ("Cancel"),
+                .withTitle (TR ("Delete song")).withMessage (TRF ("Delete \"{0}\"?", core.session.song().name))
+                .withButton (TR ("Delete")).withButton (TR ("Cancel")),
                 [this] (int result)
                 {
                     if (result != 1) return;
@@ -209,8 +220,8 @@ namespace swtd::br41nrod
         prevButton.onClick = [this] { core.previousSong(); };
         nextButton.onClick = [this] { core.nextSong(); };
         stylePrimary (nextButton);
-        upButton.setTooltip ("Move song up");
-        downButton.setTooltip ("Move song down");
+        upButton.setTooltip (TR ("Move song up"));
+        downButton.setTooltip (TR ("Move song down"));
         for (auto* b : { &addSong, &dupSong, &renameButton, &deleteSong, &upButton, &downButton, &prevButton, &nextButton })
             addAndMakeVisible (b);
 
@@ -221,24 +232,24 @@ namespace swtd::br41nrod
         minus.onClick = [this] { core.setSongTempo (std::round (core.engine.getTempo()) - 1.0); };
         plus.onClick  = [this] { core.setSongTempo (std::round (core.engine.getTempo()) + 1.0); };
         tapButton.onClick = [this] { core.tapTempo(); };
-        tapButton.setTooltip ("Tap a few times in tempo (key T)");
+        tapButton.setTooltip (TR ("Tap a few times in tempo (key T)"));
         nudgeBack.onClick = [this] { core.engine.nudgeClock (5.0); };
         nudgeFwd.onClick  = [this] { core.engine.nudgeClock (-5.0); };
-        nudgeBack.setTooltip ("Shift the clock 5 ms later, to line up with a band or drummer");
-        nudgeFwd.setTooltip ("Shift the clock 5 ms earlier");
+        nudgeBack.setTooltip (TR ("Shift the clock 5 ms later, to line up with a band or drummer"));
+        nudgeFwd.setTooltip (TR ("Shift the clock 5 ms earlier"));
         startButton.onClick = [this] { if (! core.engine.isTransportRunning()) core.startStop(); };
         stopButton.onClick = [this] { core.stopAll(); };
         stylePrimary (startButton);
-        styleToggle (whileStopped, "Clock runs while stopped");
+        styleToggle (whileStopped, TR ("Clock runs while stopped"));
         whileStopped.setToggleState (core.session.clockWhileStopped, juce::dontSendNotification);
-        whileStopped.setTooltip ("Keep sending clock after Stop, so devices show the tempo");
+        whileStopped.setTooltip (TR ("Keep sending clock after Stop, so devices show the tempo"));
         whileStopped.onClick = [this] { core.session.clockWhileStopped = whileStopped.getToggleState(); core.sessionChanged (false); };
         for (auto* b : { &minus, &tapButton, &plus, &nudgeBack, &nudgeFwd, &startButton, &stopButton, &whileStopped })
             addAndMakeVisible (b);
 
-        styleToggle (keepAwake, "Keep laptop awake");
+        styleToggle (keepAwake, TR ("Keep laptop awake"));
         keepAwake.setToggleState (core.session.keepAwake, juce::dontSendNotification);
-        keepAwake.setTooltip ("No sleep and no screen saver while BR41NROD is open");
+        keepAwake.setTooltip (TR ("No sleep and no screen saver while BR41NROD is open"));
         keepAwake.onClick = [this] { core.setKeepAwake (keepAwake.getToggleState()); core.sessionChanged (false); };
         addAndMakeVisible (keepAwake);
 
@@ -271,10 +282,10 @@ namespace swtd::br41nrod
 
     void RigPage::renameSong()
     {
-        auto* aw = new juce::AlertWindow ("Rename song", {}, juce::MessageBoxIconType::NoIcon);
+        auto* aw = new juce::AlertWindow (TR ("Rename song"), {}, juce::MessageBoxIconType::NoIcon);
         aw->addTextEditor ("name", core.session.song().name);
-        aw->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        aw->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        aw->addButton (TR ("Rename"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        aw->addButton (TR ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         aw->enterModalState (true, juce::ModalCallbackFunction::create ([this, aw] (int result)
         {
             const auto name = aw->getTextEditorContents ("name").trim();
@@ -289,10 +300,11 @@ namespace swtd::br41nrod
         {
             batteryCountdown = 200;   // every 10 s
             const auto b = platform::getBattery();
-            batteryText = b.available ? juce::String (b.percent) + " %" + (b.onPower ? " · plugged in" : " · on battery")
-                                      : (b.onPower ? juce::String ("Mains power") : juce::String::fromUTF8 ("—"));
+            onBattery = b.available && ! b.onPower;
+            batteryText = b.available ? juce::String (b.percent) + " % " + (b.onPower ? TR ("· plugged in") : TR ("· on battery"))
+                                      : (b.onPower ? TR ("Mains power") : juce::String::fromUTF8 ("—"));
            #if BR41NROD_SELFTEST
-            if (core.demo) batteryText = "87 %" + juce::String::fromUTF8 (" · plugged in");   // simulated laptop for the demo
+            if (core.demo) { batteryText = "87 % " + TR ("· plugged in"); onBattery = false; }   // simulated laptop for the demo
            #endif
         }
         for (auto* t : tiles) t->repaint();
@@ -421,21 +433,21 @@ namespace swtd::br41nrod
         drawPanel (g, safetyArea.toFloat());
 
         auto sTitle = setlistArea.reduced (14).removeFromTop (18);
-        drawLabel (g, "Setlist", sTitle);
+        drawLabel (g, TR ("Setlist"), sTitle);
         g.setFont (fonts::mono (11.0f));
         g.setColour (label);
         g.drawText (core.session.setlistName, sTitle, juce::Justification::centredRight, true);
 
         auto dTitle = devicesArea.withHeight (20);
-        drawLabel (g, "Rig " + juce::String::fromUTF8 ("· laptop as hub"), dTitle);
+        drawLabel (g, TR ("Rig · laptop as hub"), dTitle);
         g.setFont (fonts::ui (12.0f));
         g.setColour (label);
-        g.drawText (tiles.isEmpty() ? juce::String ("No MIDI outputs yet. Connect a synth by USB or a MIDI interface.")
-                                    : juce::String ("Every device with its channel, program for this song and clock"),
+        g.drawText (tiles.isEmpty() ? TR ("No MIDI outputs yet. Connect a synth by USB or a MIDI interface.")
+                                    : TR ("Every device with its channel, program for this song and clock"),
                     dTitle, juce::Justification::centredRight, true);
 
         // Clock
-        drawLabel (g, "Master clock " + juce::String::fromUTF8 ("· laptop"), clockArea.reduced (14).removeFromTop (18));
+        drawLabel (g, TR ("Master clock · laptop"), clockArea.reduced (14).removeFromTop (18));
         auto display = bpmArea.toFloat();
         g.setColour (inset);
         g.fillRoundedRectangle (display, 4.0f);
@@ -445,7 +457,7 @@ namespace swtd::br41nrod
         g.setColour (good);
         g.setFont (fonts::mono (44.0f));
         g.drawText (juce::String (core.engine.getTempo(), 1), bpmArea.reduced (14, 0), juce::Justification::centredLeft);
-        drawLabel (g, running ? "BPM  playing" : "BPM  stopped", bpmArea.reduced (14, 10), juce::Justification::bottomRight,
+        drawLabel (g, running ? TR ("BPM  playing") : TR ("BPM  stopped"), bpmArea.reduced (14, 10), juce::Justification::bottomRight,
                    running ? goodSoft : label);
 
         const auto ticks = core.engine.ticksSinceStart();
@@ -461,10 +473,10 @@ namespace swtd::br41nrod
         }
         g.setFont (fonts::mono (11.0f));
         g.setColour (label);
-        g.drawText (ticks >= 0 ? "Bar " + juce::String (bb.bar) : juce::String ("Bar 1"), beats, juce::Justification::centredRight);
+        g.drawText (TRF ("Bar {0}", ticks >= 0 ? (int) bb.bar : 1), beats, juce::Justification::centredRight);
 
         // Safety
-        drawLabel (g, "Show safety", safetyArea.reduced (14).removeFromTop (18));
+        drawLabel (g, TR ("Show safety"), safetyArea.reduced (14).removeFromTop (18));
         auto info = safetyInfo;
         auto line = [&] (const juce::String& name, const juce::String& value, bool ok)
         {
@@ -477,9 +489,9 @@ namespace swtd::br41nrod
             g.setColour (textMuted);
             g.drawText (value, l, juce::Justification::centredRight);
         };
-        line ("Battery", batteryText, ! batteryText.contains ("on battery"));
-        line ("Devices reconnect", "automatic", true);
-        line ("Stage mode lock", "hold L", true);
+        line (TR ("Battery"), batteryText, ! onBattery);
+        line (TR ("Devices reconnect"), TR ("automatic"), true);
+        line (TR ("Stage mode lock"), TR ("hold L"), true);
     }
 
     // ==========================================================================================
@@ -519,7 +531,7 @@ namespace swtd::br41nrod
             g.drawRoundedRectangle (card.reduced (0.5f), 5.0f, 1.0f);
             g.setColour (textOff);
             g.setFont (fonts::ui (11.0f));
-            g.drawFittedText ("QR code appears when the remote is on", card.reduced (8).toNearestInt(), juce::Justification::centred, 3);
+            g.drawFittedText (TR ("QR code appears when the remote is on"), card.reduced (8).toNearestInt(), juce::Justification::centred, 3);
             return;
         }
         g.setColour (juce::Colour (0xffe9ecef));
@@ -536,11 +548,11 @@ namespace swtd::br41nrod
 
     PhonePanel::PhonePanel (AppCore& c) : core (c)
     {
-        styleToggle (toggle, "Phone remote");
-        toggle.setTooltip ("Control BR41NROD from your phone: same Wi-Fi, scan the code, done. Nothing to install.");
+        styleToggle (toggle, TR ("Phone remote"));
+        toggle.setTooltip (TR ("Control BR41NROD from your phone: same Wi-Fi, scan the code, done. Nothing to install."));
         toggle.onClick = [this] { core.setPhoneRemote (toggle.getToggleState()); refresh(); };
         addAndMakeVisible (toggle);
-        qr.setTooltip ("Click for a bigger code");
+        qr.setTooltip (TR ("Click for a bigger code"));
         qr.onClick = [this] { if (core.isPhoneRemoteOn()) showBigQr(); };
         addAndMakeVisible (qr);
         bigQr.onClick = [this] { showBigQr(); };
@@ -581,7 +593,7 @@ namespace swtd::br41nrod
     void PhonePanel::paint (juce::Graphics& g)
     {
         drawPanel (g, getLocalBounds().toFloat());
-        drawLabel (g, "Phone remote " + juce::String::fromUTF8 ("· same Wi-Fi"), getLocalBounds().reduced (14).removeFromTop (18));
+        drawLabel (g, TR ("Phone remote · same Wi-Fi"), getLocalBounds().reduced (14).removeFromTop (18));
 
         const bool on = core.isPhoneRemoteOn();
         const int phones = on ? core.remote.connectedPhones() : 0;
@@ -598,20 +610,20 @@ namespace swtd::br41nrod
         if (! on)
         {
             g.setColour (textMuted);
-            g.drawFittedText (full ? "Turn on, then scan the code with your phone camera: next song, start/stop, tap, panic."
-                                   : "Big buttons on your phone",
+            g.drawFittedText (full ? TR ("Turn on, then scan the code with your phone camera: next song, start/stop, tap, panic.")
+                                   : TR ("Big buttons on your phone"),
                               t, juce::Justification::topLeft, full ? 5 : 2);
             return;
         }
         if (shownUrl.isEmpty())
         {
             g.setColour (warn);
-            g.drawFittedText ("Not on a network. Join a Wi-Fi or your phone's hotspot.", t, juce::Justification::topLeft, 4);
+            g.drawFittedText (TR ("Not on a network. Join a Wi-Fi or your phone's hotspot."), t, juce::Justification::topLeft, 4);
             return;
         }
         drawLed (g, { (float) t.getX() + 4.0f, (float) t.getY() + 8.0f }, 7.0f, good, phones > 0);
         g.setColour (phones > 0 ? goodSoft : textMuted);
-        g.drawText (phones > 0 ? juce::String (phones) + (phones == 1 ? " phone connected" : " phones connected") : juce::String ("Waiting for a phone"),
+        g.drawText (phones > 0 ? TRN (phones, "{0} phone connected", "{0} phones connected") : TR ("Waiting for a phone"),
                     t.removeFromTop (16).withTrimmedLeft (14), juce::Justification::centredLeft, true);
         if (! full) return;
         t.removeFromTop (6);
@@ -621,7 +633,7 @@ namespace swtd::br41nrod
                           t.removeFromTop (16), juce::Justification::centredLeft, 1);
         g.setFont (fonts::ui (11.0f));
         g.setColour (textOff);
-        g.drawFittedText ("Firewall asks once: allow on private networks.", t.removeFromTop (30), juce::Justification::topLeft, 2);
+        g.drawFittedText (TR ("Firewall asks once: allow on private networks."), t.removeFromTop (30), juce::Justification::topLeft, 2);
     }
 
     void PhonePanel::showBigQr()
@@ -641,7 +653,7 @@ namespace swtd::br41nrod
                 auto b = getLocalBounds().reduced (20).removeFromBottom (54);
                 g.setColour (text);
                 g.setFont (fonts::ui (14.0f, true));
-                g.drawText ("Scan with your phone camera", b.removeFromTop (22), juce::Justification::centred);
+                g.drawText (TR ("Scan with your phone camera"), b.removeFromTop (22), juce::Justification::centred);
                 g.setColour (label);
                 g.setFont (fonts::mono (11.0f));
                 g.drawText (link, b, juce::Justification::centred, true);

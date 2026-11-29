@@ -18,6 +18,7 @@ namespace swtd::br41nrod
     {
     public:
         explicit MainComponent (juce::PropertiesFile& settings);
+        std::function<void()> onLanguageChanged;   // the window rebuilds the interface
         ~MainComponent() override;
 
         void paint (juce::Graphics&) override;
@@ -44,7 +45,7 @@ namespace swtd::br41nrod
         juce::TooltipWindow tooltips { this, 600 };
 
         Tab tab = Tab::rig;
-        juce::TextButton menuButton { juce::String::fromUTF8 ("Menu") }, stageButton { "STAGE MODE" }, panicButton { "PANIC" }, recButton { "REC" };
+        juce::TextButton menuButton { TR ("Menu") }, stageButton { TR ("STAGE MODE") }, panicButton { TR ("PANIC") }, recButton { "REC" };
         void updateRecButton();
         juce::String notice;
         double noticeUntil = 0;

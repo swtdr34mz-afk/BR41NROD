@@ -26,9 +26,11 @@ namespace swtd::br41nrod
         Level answers = Level::unknown;  juce::String answerText;
         Level sound = Level::unknown;    juce::String soundText;
         int heard = 0;                   // 1 heard, -1 silent, 0 not confirmed
+        bool askHeard = false;           // test sound played, waiting for "Heard it / Silent"
         Level channelLevel = Level::unknown; juce::String channelText;
         Level clock = Level::unknown;    juce::String clockText;
-        juce::StringArray notes;         // details, one line each
+        struct Note { juce::String text; bool warn = false; bool fromRun = false; };
+        std::vector<Note> notes;         // details, one line each (fromRun = found while running, kept by refresh)
 
         Level overall() const;
     };
@@ -63,6 +65,7 @@ namespace swtd::br41nrod
         void startDevice();
         void analyse (DeviceCheck&) const;
         void finishDevice();
+        static void dropRunNotes (DeviceCheck&);
         void sendTestNotes();
 
         AppCore& core;

@@ -36,15 +36,15 @@ namespace swtd::br41nrod
 
         juce::TextEditor name, ccMaps;
         juce::ComboBox src, srcCh, dst, dstCh;
-        Stepper low { "Low key", 0, 127, 0 }, high { "High key", 0, 127, 127 }, transpose { "Transpose", -48, 48, 0 },
-                velMin { "Vel min", 1, 127, 1 }, velMax { "Vel max", 1, 127, 127 }, curve { "Vel curve", -100, 100, 0 },
-                fixed { "Fixed vel", 0, 127, 0 };
-        juce::TextButton learn { "Learn range" }, remove { juce::String::fromUTF8 ("✕") };
+        Stepper low { TR ("Low key"), 0, 127, 0 }, high { TR ("High key"), 0, 127, 127 }, transpose { TR ("Transpose"), -48, 48, 0 },
+                velMin { TR ("Vel min"), 1, 127, 1 }, velMax { TR ("Vel max"), 1, 127, 127 }, curve { TR ("Vel curve"), -100, 100, 0 },
+                fixed { TR ("Fixed vel"), 0, 127, 0 };
+        juce::TextButton learn { TR ("Learn range") }, remove { juce::String::fromUTF8 ("✕") };
         juce::OwnedArray<juce::TextButton> passButtons;
 
         // One-finger chords and arpeggiator
-        LabelledCombo chord { "Chord" }, arpMode { "Arpeggiator" }, arpRate { "Rate (synced)" };
-        Stepper octaves { "Octaves", 1, 4, 1 }, gate { "Gate", 5, 100, 50 };
+        LabelledCombo chord { TR ("Chord") }, arpMode { TR ("Arpeggiator") }, arpRate { TR ("Rate (synced)") };
+        Stepper octaves { TR ("Octaves"), 1, 4, 1 }, gate { TR ("Gate"), 5, 100, 50 };
         juce::TextButton latch;
         bool ledOn = false;
         void updateArpEnablement();
@@ -85,7 +85,7 @@ namespace swtd::br41nrod
         juce::Component zoneHolder, controlHolder;
         juce::OwnedArray<ZoneRow> zoneRows;
         juce::OwnedArray<ControlRow> controlRows;
-        juce::TextButton addZone { "+ Zone" }, copyZones { "Copy from previous song" }, learnControl { "+ Learn control" };
+        juce::TextButton addZone { TR ("+ Zone") }, copyZones { TR ("Copy from previous song") }, learnControl { TR ("+ Learn control") };
         juce::String lastSignature;
         juce::Rectangle<int> keyboardArea, zonesArea, controlsArea;
     };

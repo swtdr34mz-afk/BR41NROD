@@ -4,6 +4,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "SwtdTheme.h"
+#include "Lang.h"
 
 namespace swtd::br41nrod
 {

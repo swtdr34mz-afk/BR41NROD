@@ -39,7 +39,7 @@
   button { font:inherit; color:var(--red); background:var(--well); border:1.5px solid var(--deep); border-radius:16px;
            font-weight:800; letter-spacing:.08em; font-size:20px; padding:0; min-height:64px; touch-action:manipulation; }
   button:active, button.hit { background:var(--red); color:#000; border-color:var(--red); }
-  .big { min-height:96px; font-size:26px; }
+  .big { min-height:96px; font-size:24px; letter-spacing:.04em; white-space:nowrap; }
   .go { min-height:84px; font-size:24px; }
   .go.running { background:var(--red); color:#000; }
   .panic { background:#2a0705; border-color:var(--red); min-height:72px; font-size:22px; letter-spacing:.2em; }
@@ -62,14 +62,14 @@
   <div class="banner" id="lost"></div>
 
   <div class="card">
-    <div class="label" id="pos">Song</div>
-    <div class="song" id="song">Connecting…</div>
+    <div class="label" id="pos"></div>
+    <div class="song" id="song"></div>
     <div class="next" id="next"></div>
   </div>
 
   <div class="card clock">
     <div>
-      <div class="label" id="clk">Master clock</div>
+      <div class="label" id="clk"></div>
       <div class="bpm" id="bpm">---.-</div>
     </div>
     <div class="beats" id="beats"><i></i><i></i><i></i><i></i></div>
@@ -77,33 +77,60 @@
 
   <div class="row r3">
     <button data-a="bpm" data-v="-1">−</button>
-    <button data-a="tap">TAP</button>
+    <button data-a="tap" data-t="tap"></button>
     <button data-a="bpm" data-v="1">+</button>
   </div>
   <div class="row r2">
-    <button class="big" data-a="prev">◀ PREV</button>
-    <button class="big" data-a="next">NEXT ▶</button>
+    <button class="big" data-a="prev" data-t="prev"></button>
+    <button class="big" data-a="next" data-t="next"></button>
   </div>
-  <button class="go" id="go" data-a="startstop">▶ START</button>
-  <button class="panic" data-a="panic">PANIC</button>
+  <button class="go" id="go" data-a="startstop"></button>
+  <button class="panic" data-a="panic" data-t="panic"></button>
 
   <div class="card">
-    <div class="label">Setlist · tap a song twice to jump</div>
+    <div class="label" data-t="setlist"></div>
     <div class="list" id="list"></div>
   </div>
-  <div class="hint">Keep this page open. Same Wi-Fi as the laptop.</div>
+  <div class="hint" data-t="hint"></div>
 
-  <div class="gate" id="gate">Scan the QR code in BR41NROD<br>(Rig tab → Phone remote)<br>to connect this phone.</div>
+  <div class="gate" id="gate" data-t="gate"></div>
 
 <script>
 (() => {
   const q = new URLSearchParams(location.search);
   let key = q.get('k') || '';
   try { if (key) localStorage.setItem('br41nrod-k', key); else key = localStorage.getItem('br41nrod-k') || ''; } catch (e) {}
-  if (!key) document.getElementById('gate').classList.add('on');
-
   const $ = id => document.getElementById(id);
+  const L = {
+    en: { song: 'Song', next: 'Next: ', last: 'Last song of the set', clock: 'Master clock', playing: 'playing',
+          tap: 'TAP', prev: '◀ PREV', nextb: 'NEXT ▶', start: '▶ START', stop: '■ STOP', panic: 'PANIC',
+          setlist: 'Setlist · tap a song twice to jump', again: 'tap again', hint: 'Keep this page open. Same Wi-Fi as the laptop.',
+          lost: 'Lost: ', cable: ' — check the cable', connecting: 'Connecting…', gone: 'Connection lost…',
+          gate: 'Scan the QR code in BR41NROD (Rig tab → Phone remote) to connect this phone.' },
+    ru: { song: 'Песня', next: 'Далее: ', last: 'Последняя песня сета', clock: 'Мастер-клок', playing: 'играет',
+          tap: 'TAP', prev: '◀ НАЗАД', nextb: 'ДАЛЕЕ ▶', start: '▶ СТАРТ', stop: '■ СТОП', panic: 'ПАНИКА',
+          setlist: 'Сет-лист · нажмите песню дважды', again: 'ещё раз', hint: 'Не закрывайте страницу. Та же сеть Wi-Fi, что у ноутбука.',
+          lost: 'Потеряно: ', cable: ' — проверьте кабель', connecting: 'Подключение…', gone: 'Связь потеряна…',
+          gate: 'Отсканируйте QR-код в BR41NROD (вкладка «Сетап» → «Пульт на телефоне»), чтобы подключить телефон.' }
+  };
+  let lang = '';
+  try { lang = localStorage.getItem('br41nrod-lang') || ''; } catch (e) {}
+  if (!lang) lang = (navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  let T = L[lang] || L.en;
+  function applyLang(l) {
+    if (!L[l]) l = 'en';
+    lang = l; T = L[l];
+    try { localStorage.setItem('br41nrod-lang', l); } catch (e) {}
+    document.documentElement.lang = l;
+    document.querySelectorAll('[data-t]').forEach(e => { const k = e.dataset.t === 'next' ? 'nextb' : e.dataset.t; e.textContent = T[k]; });
+    lastList = '';
+  }
   let armed = -1, armTimer = 0, lastList = '', fails = 0;
+  applyLang(lang);
+  $('song').textContent = T.connecting;
+  $('pos').textContent = T.song;
+  $('clk').textContent = T.clock;
+  if (!key) $('gate').classList.add('on');
 
   function cmd(a, v) {
     if (navigator.vibrate) navigator.vibrate(12);
@@ -120,19 +147,20 @@
   });
 
   function render(s) {
+    if (s.lang && s.lang !== lang) applyLang(s.lang);
     $('song').textContent = s.song || '—';
-    $('pos').textContent = 'Song ' + String(s.index + 1).padStart(2, '0') + ' / ' + String(s.count).padStart(2, '0');
-    $('next').textContent = s.next ? 'Next: ' + s.next : 'Last song of the set';
+    $('pos').textContent = T.song + ' ' + String(s.index + 1).padStart(2, '0') + ' / ' + String(s.count).padStart(2, '0');
+    $('next').textContent = s.next ? T.next + s.next : T.last;
     $('bpm').textContent = s.bpm.toFixed(1);
-    $('clk').textContent = s.running ? 'Master clock · playing' : 'Master clock';
+    $('clk').textContent = s.running ? T.clock + ' · ' + T.playing : T.clock;
     [...$('beats').children].forEach((d, i) => d.classList.toggle('on', s.running && s.beat === i + 1));
     const go = $('go');
-    go.textContent = s.running ? '■ STOP' : '▶ START';
+    go.textContent = s.running ? T.stop : T.start;
     go.classList.toggle('running', s.running);
     $('rec').classList.toggle('on', !!s.rec);
     const lost = $('lost');
     lost.classList.toggle('on', s.lost.length > 0);
-    lost.textContent = s.lost.length ? 'Lost: ' + s.lost.join(', ') + ' — check the cable' : '';
+    lost.textContent = s.lost.length ? T.lost + s.lost.join(', ') + T.cable : '';
 
     const sig = s.songs.join('\n') + '|' + s.index + '|' + armed;
     if (sig !== lastList) {
@@ -143,7 +171,7 @@
         const d = document.createElement('div');
         if (i === s.index) d.className = 'cur'; else if (i === armed) d.className = 'arm';
         const n = document.createElement('span'); n.textContent = String(i + 1).padStart(2, '0');
-        d.appendChild(n); d.appendChild(document.createTextNode(i === armed ? name + '  · tap again' : name));
+        d.appendChild(n); d.appendChild(document.createTextNode(i === armed ? name + '  · ' + T.again : name));
         d.addEventListener('click', () => {
           if (armed === i) { armed = -1; cmd('song', i); }
           else { armed = i; lastList = ''; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = -1; lastList = ''; }, 2500); render(s); }
@@ -157,7 +185,7 @@
     return fetch('/api/state?k=' + encodeURIComponent(key), { cache: 'no-store' })
       .then(r => { if (r.status === 403) { $('gate').classList.add('on'); throw 0; } return r.json(); })
       .then(s => { fails = 0; $('link').classList.add('on'); $('gate').classList.remove('on'); render(s); })
-      .catch(() => { if (++fails > 2) { $('link').classList.remove('on'); $('song').textContent = 'Connection lost…'; } });
+      .catch(() => { if (++fails > 2) { $('link').classList.remove('on'); $('song').textContent = T.gone; } });
   }
 
   poll();

@@ -67,12 +67,12 @@ namespace swtd::br41nrod
         {
             batteryCountdown = 300;
             const auto b = platform::getBattery();
-            batteryText = b.available ? "Battery " + juce::String (b.percent) + " %" + (b.onPower ? " plugged" : "") : juce::String();
+            batteryText = b.available ? TRF ("Battery {0} %", b.percent) + (b.onPower ? " " + TR ("plugged") : juce::String()) : juce::String();
            #if BR41NROD_SELFTEST
-            if (core.demo) batteryText = "Battery 87 % plugged";
+            if (core.demo) batteryText = TRF ("Battery {0} %", 87) + " " + TR ("plugged");
            #endif
         }
-        start.text = core.engine.isTransportRunning() ? juce::String::fromUTF8 ("❚❚ RUNNING") : juce::String::fromUTF8 ("▶ START");
+        start.text = core.engine.isTransportRunning() ? TR ("❚❚ RUNNING") : TR ("▶ START");
         repaint();
     }
 
@@ -112,17 +112,17 @@ namespace swtd::br41nrod
         auto t = topBar;
         g.setColour (red);
         g.setFont (stageFont (15.0f).withExtraKerningFactor (0.2f));
-        g.drawText (locked ? "STAGE  " + juce::String::fromUTF8 ("·") + "  LOCKED" : juce::String ("STAGE  ") + juce::String::fromUTF8 ("·") + "  UNLOCKED",
-                    t.removeFromLeft (260), juce::Justification::centredLeft);
+        g.drawText (locked ? TR ("STAGE  ·  LOCKED") : TR ("STAGE  ·  UNLOCKED"),
+                    t.removeFromLeft ((int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), locked ? TR ("STAGE  ·  LOCKED") : TR ("STAGE  ·  UNLOCKED")) + 36), juce::Justification::centredLeft);
         g.setColour (dim);
         g.setFont (stageFont (14.0f, false));
-        g.drawText (locked ? "Hold L for 2 s to unlock" : "Hold L for 2 s to lock", t.removeFromLeft (240), juce::Justification::centredLeft);
+        g.drawText (locked ? TR ("Hold L for 2 s to unlock") : TR ("Hold L for 2 s to lock"), t.removeFromLeft (300), juce::Justification::centredLeft);
         juce::String status;
         if (core.recorder.isTaking()) status << juce::String::fromUTF8 ("● REC    ");
-        if (core.isPhoneRemoteOn() && core.remote.connectedPhones() > 0) status << "Phone    ";
+        if (core.isPhoneRemoteOn() && core.remote.connectedPhones() > 0) status << TR ("Phone") << "    ";
         status << now.formatted ("%H:%M");
         if (batteryText.isNotEmpty()) status << "    " << batteryText;
-        status << (core.session.keepAwake ? juce::String::fromUTF8 ("    Awake ✓") : juce::String ("    Sleep allowed"));
+        status << "    " << (core.session.keepAwake ? TR ("Awake ✓") : TR ("Sleep allowed"));
         g.setFont (swtd::fonts::mono (14.0f));
         g.drawText (status, t.withTrimmedRight (20), juce::Justification::centredRight);
 
@@ -137,10 +137,9 @@ namespace swtd::br41nrod
             g.setFont (stageFont (24.0f).withExtraKerningFactor (0.05f));
             juce::String names;
             for (auto& n : lost) names << (names.isEmpty() ? "" : ", ") << n;
-            g.drawText (names.toUpperCase() + " LOST", a.removeFromLeft (a.getWidth() / 2), juce::Justification::centredLeft, true);
+            g.drawText (TRF ("{0} LOST", swtd::upper (names)), a.removeFromLeft (a.getWidth() / 2), juce::Justification::centredLeft, true);
             g.setFont (stageFont (16.0f, false));
-            g.drawText ("Disconnected " + juce::String::fromUTF8 ("· ") + "reconnects by itself " + juce::String::fromUTF8 ("· ")
-                        + "clock keeps running for the others", a, juce::Justification::centredRight, true);
+            g.drawText (TR ("Disconnected · reconnects by itself · clock keeps running for the others"), a, juce::Justification::centredRight, true);
         }
 
         // current song
@@ -149,17 +148,17 @@ namespace swtd::br41nrod
         auto s = songArea.reduced (28, 24);
         g.setColour (dim);
         g.setFont (stageFont (14.0f).withExtraKerningFactor (0.2f));
-        g.drawText ("SONG " + juce::String (core.session.currentSong + 1).paddedLeft ('0', 2) + " / "
+        g.drawText (TR ("SONG") + " " + juce::String (core.session.currentSong + 1).paddedLeft ('0', 2) + " / "
                     + juce::String ((int) core.session.songs.size()).paddedLeft ('0', 2), s.removeFromTop (20), juce::Justification::centredLeft);
         g.setColour (red);
         g.setFont (stageFont (juce::jmin (84.0f, (float) s.getHeight() * 0.3f)));
-        g.drawFittedText (core.session.song().name.toUpperCase(), s.removeFromTop ((int) juce::jmin (100.0f, (float) s.getHeight() * 0.36f)),
+        g.drawFittedText (swtd::upper (core.session.song().name), s.removeFromTop ((int) juce::jmin (100.0f, (float) s.getHeight() * 0.36f)),
                           juce::Justification::centredLeft, 1, 0.6f);
         s.removeFromTop (10);
 
         g.setColour (dim);
         g.setFont (stageFont (14.0f).withExtraKerningFactor (0.2f));
-        g.drawText ("BPM", s.removeFromTop (18), juce::Justification::centredLeft);
+        g.drawText (TR ("BPM"), s.removeFromTop (18), juce::Justification::centredLeft);
         auto bpmRow = s.removeFromTop (juce::jmin (150, s.getHeight()));
         g.setColour (red);
         const float bpmSize = juce::jmin (130.0f, (float) bpmRow.getHeight() * 0.9f);
@@ -180,7 +179,7 @@ namespace swtd::br41nrod
         }
         g.setColour (dim);
         g.setFont (swtd::fonts::mono (22.0f));
-        g.drawText (ticks >= 0 ? "Bar " + juce::String (bb.bar) + "  4/4" : juce::String ("stopped"),
+        g.drawText (ticks >= 0 ? TRF ("Bar {0}", (int) bb.bar) + "  4/4" : TR ("stopped"),
                     beatCol.withY (bpmRow.getCentreY() + 18).withHeight (30), juce::Justification::centredLeft);
 
         // next song
@@ -189,28 +188,28 @@ namespace swtd::br41nrod
         auto n = nextArea.reduced (24, 20);
         g.setColour (dim);
         g.setFont (stageFont (14.0f).withExtraKerningFactor (0.2f));
-        g.drawText ("NEXT", n.removeFromTop (20), juce::Justification::centredLeft);
+        g.drawText (TR ("NEXT"), n.removeFromTop (20), juce::Justification::centredLeft);
         const int ni = core.session.currentSong + 1;
         g.setColour (red);
         if (ni < (int) core.session.songs.size())
         {
             const auto& ns = core.session.songs[(size_t) ni];
             g.setFont (stageFont (38.0f));
-            g.drawFittedText (ns.name.toUpperCase(), n.removeFromTop (48), juce::Justification::centredLeft, 1, 0.6f);
+            g.drawFittedText (swtd::upper (ns.name), n.removeFromTop (48), juce::Justification::centredLeft, 1, 0.6f);
             g.setColour (dim);
             g.setFont (swtd::fonts::mono (17.0f));
-            g.drawText (juce::String (ns.bpm, 1) + juce::String::fromUTF8 (" BPM · ") + juce::String ((int) ns.programs.size())
-                        + " programs " + juce::String::fromUTF8 ("· ") + juce::String ((int) ns.zones.size()) + " zones",
+            g.drawText (juce::String (ns.bpm, 1) + " " + TR ("BPM") + juce::String::fromUTF8 (" · ") + TRN ((int) ns.programs.size(), "{0} program", "{0} programs")
+                        + juce::String::fromUTF8 (" · ") + TRN ((int) ns.zones.size(), "{0} zone", "{0} zones"),
                         n.removeFromTop (26), juce::Justification::centredLeft);
         }
         else
         {
             g.setFont (stageFont (30.0f));
-            g.drawText ("END OF SET", n.removeFromTop (48), juce::Justification::centredLeft);
+            g.drawText (TR ("END OF SET"), n.removeFromTop (48), juce::Justification::centredLeft);
         }
         g.setColour (dim);
         g.setFont (stageFont (15.0f, false));
-        g.drawText (juce::String::fromUTF8 ("Footswitch, Space or → "), n.removeFromTop (24), juce::Justification::centredLeft);
+        g.drawText (TR ("Footswitch, Space or → "), n.removeFromTop (24), juce::Justification::centredLeft);
 
         // rig
         g.setColour (line);
@@ -218,7 +217,7 @@ namespace swtd::br41nrod
         auto rr = rigArea.reduced (24, 18);
         g.setColour (dim);
         g.setFont (stageFont (14.0f).withExtraKerningFactor (0.2f));
-        g.drawText ("RIG", rr.removeFromTop (22), juce::Justification::centredLeft);
+        g.drawText (TR ("RIG"), rr.removeFromTop (22), juce::Justification::centredLeft);
         const auto rigNames = core.outputNames();
         for (const auto& name : rigNames)
         {
@@ -236,13 +235,13 @@ namespace swtd::br41nrod
             g.setFont (stageFont (19.0f, false));
             g.drawText (name, row.withTrimmedLeft (28), juce::Justification::centredLeft, true);
             g.setFont (swtd::fonts::mono (16.0f, true));
-            g.drawText (! ok ? "OFFLINE" : (muted ? "MUTED" : "OK"), row, juce::Justification::centredRight);
+            g.drawText (! ok ? TR ("OFFLINE") : (muted ? TR ("MUTED") : TR ("OK")), row, juce::Justification::centredRight);
         }
         if (rigNames.isEmpty())
         {
             g.setColour (dim);
             g.setFont (stageFont (15.0f, false));
-            g.drawFittedText ("No MIDI outputs found. Connect your synths by USB or a MIDI interface.", rr.removeFromTop (60), juce::Justification::topLeft, 2);
+            g.drawFittedText (TR ("No MIDI outputs found. Connect your synths by USB or a MIDI interface."), rr.removeFromTop (60), juce::Justification::topLeft, 2);
         }
     }
 }

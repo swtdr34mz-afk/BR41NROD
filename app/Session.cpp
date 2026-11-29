@@ -1,6 +1,7 @@
 #include "Session.h"
 
 #include "Describe.h"
+#include "Lang.h"
 
 namespace swtd::br41nrod
 {
@@ -8,13 +9,13 @@ namespace swtd::br41nrod
     {
         switch (a)
         {
-            case Action::nextSong:     return "Next song";
-            case Action::previousSong: return "Previous song";
-            case Action::startStop:    return "Start / stop";
-            case Action::stopAll:      return "Stop all";
-            case Action::panic:        return "Panic";
-            case Action::tapTempo:     return "Tap tempo";
-            case Action::muteDevice:   return "Mute device";
+            case Action::nextSong:     return TR ("Next song");
+            case Action::previousSong: return TR ("Previous song");
+            case Action::startStop:    return TR ("Start / stop");
+            case Action::stopAll:      return TR ("Stop all");
+            case Action::panic:        return TR ("Panic");
+            case Action::tapTempo:     return TR ("Tap tempo");
+            case Action::muteDevice:   return TR ("Mute device");
         }
         return {};
     }
@@ -203,12 +204,12 @@ namespace swtd::br41nrod
 
     bool Session::load (const juce::File& f, Session& out, juce::String& error)
     {
-        if (! f.existsAsFile()) { error = "File not found"; return false; }
+        if (! f.existsAsFile()) { error = TR ("File not found"); return false; }
         juce::var v;
         auto result = juce::JSON::parse (f.loadFileAsString(), v);
         if (result.failed()) { error = result.getErrorMessage(); return false; }
         const auto format = gets (v, "format");
-        if (format != "swtd.br41nrod.session" && format != "swtd.mididoctor.session") { error = "Not a BR41NROD setlist"; return false; }
+        if (format != "swtd.br41nrod.session" && format != "swtd.mididoctor.session") { error = TR ("Not a BR41NROD setlist"); return false; }
         out = fromVar (v);
         return true;
     }

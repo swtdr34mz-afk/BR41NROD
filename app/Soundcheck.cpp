@@ -45,7 +45,7 @@ namespace swtd::br41nrod
             d.name = n;
             const auto* s = core.session.findDevice (n);
             d.inRig = s != nullptr;
-            d.role = s != nullptr ? s->role : juce::String ("Synth");
+            d.role = s != nullptr ? s->role : juce::String ("Synth");   // stored in English, translated for display
             d.channel = s != nullptr ? s->channel : 1;
             analyse (d);
             fresh.push_back (d);
@@ -61,30 +61,32 @@ namespace swtd::br41nrod
         else if (d.connected == Level::bad || d.connected == Level::unknown) d.connected = Level::ok;
 
         // Channel: zones and program changes that do not match the device's channel
-        juce::StringArray chNotes;
+        std::vector<DeviceCheck::Note> chNotes;
+        auto addNote = [&chNotes] (const juce::String& t, bool warn)
+        {
+            for (const auto& n : chNotes) if (n.text == t) return;
+            chNotes.push_back ({ t, warn, false });
+        };
         int uses = 0;
         for (size_t si = 0; si < core.session.songs.size(); ++si)
         {
             const auto& song = core.session.songs[si];
-            const auto songLabel = "song " + juce::String ((int) si + 1);
+            const auto songLabel = TRF ("song {0}", (int) si + 1);
             for (const auto& z : song.zones)
             {
                 if (z.dstPort != d.name) continue;
                 ++uses;
                 if (z.dstChannel > 0 && z.dstChannel != d.channel)
-                    chNotes.addIfNotAlreadyThere ("Zone \"" + z.name + "\" (" + songLabel + ") plays on ch " + juce::String (z.dstChannel)
-                                                  + ", the device is set to ch " + juce::String (d.channel));
+                    addNote (TRF ("Zone \"{0}\" ({1}) plays on ch {2}, the device is set to ch {3}", z.name, songLabel, z.dstChannel, d.channel), true);
                 else if (z.dstChannel == 0 && z.srcChannel > 0 && z.srcChannel != d.channel)
-                    chNotes.addIfNotAlreadyThere ("Zone \"" + z.name + "\" (" + songLabel + ") passes ch " + juce::String (z.srcChannel)
-                                                  + " through, the device listens on ch " + juce::String (d.channel));
+                    addNote (TRF ("Zone \"{0}\" ({1}) passes ch {2} through, the device listens on ch {3}", z.name, songLabel, z.srcChannel, d.channel), true);
             }
             for (const auto& pc : song.programs)
             {
                 if (pc.portName != d.name) continue;
                 ++uses;
                 if (pc.channel != d.channel)
-                    chNotes.addIfNotAlreadyThere ("Program change in " + songLabel + " goes to ch " + juce::String (pc.channel)
-                                                  + ", the device is set to ch " + juce::String (d.channel));
+                    addNote (TRF ("Program change in {0} goes to ch {1}, the device is set to ch {2}", songLabel, pc.channel, d.channel), true);
             }
         }
 
@@ -92,9 +94,9 @@ namespace swtd::br41nrod
         const bool clockOn = s != nullptr && s->clockOn;
         if (clockOn) ++uses;
 
-        if (! chNotes.isEmpty()) { d.channelLevel = Level::warn; d.channelText = juce::String (chNotes.size()) + (chNotes.size() == 1 ? " mismatch" : " mismatches"); }
-        else if (uses == 0) { d.channelLevel = Level::info; d.channelText = "Not used in this setlist"; }
-        else { d.channelLevel = Level::ok; d.channelText = "Ch " + juce::String (d.channel) + " everywhere"; }
+        if (! chNotes.empty()) { d.channelLevel = Level::warn; d.channelText = TRN ((int) chNotes.size(), "{0} mismatch", "{0} mismatches"); }
+        else if (uses == 0) { d.channelLevel = Level::info; d.channelText = TR ("Not used in this setlist"); }
+        else { d.channelLevel = Level::ok; d.channelText = TRF ("Ch {0} everywhere", d.channel); }
 
         // Clock
         juce::String otherClock;
@@ -105,28 +107,28 @@ namespace swtd::br41nrod
         if (clockOn && otherClock.isNotEmpty())
         {
             d.clock = Level::warn;
-            d.clockText = "Two clocks";
-            chNotes.add ("A second clock is coming in from " + otherClock + ". Turn its clock output off, BR41NROD is the master.");
+            d.clockText = TR ("Two clocks");
+            addNote (TRF ("A second clock is coming in from {0}. Turn its clock output off, BR41NROD is the master.", otherClock), true);
         }
         else if (clockOn)
         {
             d.clock = Level::ok;
             const auto off = s->clockOffsetMs;
-            d.clockText = "Master clock" + (std::abs (off) > 0.01 ? " " + juce::String (off > 0 ? "+" : "") + juce::String (off, 0) + " ms" : juce::String());
+            d.clockText = TR ("Master clock") + (std::abs (off) > 0.01 ? " " + juce::String (off > 0 ? "+" : "") + juce::String (off, 0) + " " + TR ("ms") : juce::String());
         }
         else if (wantsClock)
         {
             d.clock = Level::warn;
-            d.clockText = "No clock";
-            chNotes.add ("A " + d.role.toLowerCase() + " without clock will not follow your tempo. Turn on Clock on its tile in the Rig tab.");
+            d.clockText = TR ("No clock");
+            addNote (TRF ("This {0} gets no clock and will not follow your tempo. Turn on Clock on its tile in the Rig tab.", TR (d.role.toRawUTF8()).toLowerCase()), true);
         }
-        else { d.clock = Level::info; d.clockText = "No clock (not needed)"; }
+        else { d.clock = Level::info; d.clockText = TR ("No clock (not needed)"); }
 
         // keep run-time notes (loop, replies), replace the static ones
-        juce::StringArray keep;
-        for (const auto& n : d.notes) if (n.startsWith ("MIDI loop") || n.startsWith ("Replies") || n.startsWith ("Echo")) keep.add (n);
-        keep.addArray (chNotes);
-        d.notes = keep;
+        std::vector<DeviceCheck::Note> keep;
+        for (const auto& n : d.notes) if (n.fromRun) keep.push_back (n);
+        keep.insert (keep.end(), chNotes.begin(), chNotes.end());
+        d.notes = std::move (keep);
     }
 
     // ---- Running ----------------------------------------------------------------------------
@@ -168,9 +170,8 @@ namespace swtd::br41nrod
         auto& d = devices[(size_t) current];
         d.running = true; d.done = false;
         d.answers = Level::unknown; d.answerText = {};
-        d.sound = Level::unknown; d.soundText = {}; d.heard = 0;
-        for (int k = d.notes.size(); --k >= 0;)
-            if (d.notes[k].startsWith ("MIDI loop") || d.notes[k].startsWith ("Replies") || d.notes[k].startsWith ("Echo")) d.notes.remove (k);
+        d.sound = Level::unknown; d.soundText = {}; d.heard = 0; d.askHeard = false;
+        dropRunNotes (d);
         analyse (d);
 
         phase = 0;
@@ -184,7 +185,7 @@ namespace swtd::br41nrod
             testPort = 9999;
             if (d.name == "MPC XL") { replyMaker = "Akai"; replyInput = "MPC XL"; }
             if (d.name == "Digitakt II") { replyMaker = "Elektron"; replyInput = "Digitakt II"; }
-            d.answerText = juce::String::fromUTF8 ("Asking…");
+            d.answerText = TR ("Asking…");
             if (onChange) onChange();
             return;
         }
@@ -193,8 +194,8 @@ namespace swtd::br41nrod
         if (d.connected != Level::ok || testPort < 0)
         {
             d.connected = Level::bad;
-            d.answers = Level::unknown; d.answerText = "Not connected";
-            d.sound = Level::bad; d.soundText = "Not connected";
+            d.answers = Level::unknown; d.answerText = TR ("Not connected");
+            d.sound = Level::bad; d.soundText = TR ("Not connected");
             finishDevice();
             return;
         }
@@ -202,16 +203,21 @@ namespace swtd::br41nrod
         // Identity Request to everyone on this port (device ID 7F)
         const uint8_t idReq[] = { 0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7 };
         core.engine.sendTo (testPort, juce::MidiMessage (idReq, (int) sizeof idReq));
-        d.answerText = juce::String::fromUTF8 ("Asking…");
+        d.answerText = TR ("Asking…");
         if (onChange) onChange();
+    }
+
+    void Soundcheck::dropRunNotes (DeviceCheck& d)
+    {
+        d.notes.erase (std::remove_if (d.notes.begin(), d.notes.end(), [] (const DeviceCheck::Note& n) { return n.fromRun; }), d.notes.end());
     }
 
     void Soundcheck::sendTestNotes()
     {
         auto& d = devices[(size_t) current];
         const auto* s = core.session.findDevice (d.name);
-        if (s != nullptr && s->muted) { d.sound = Level::info; d.soundText = "Muted, not tested"; return; }
-        if (d.role == "Sequencer") { d.sound = Level::info; d.soundText = "Sequencer, not tested"; return; }
+        if (s != nullptr && s->muted) { d.sound = Level::info; d.soundText = TR ("Muted, not tested"); return; }
+        if (d.role == "Sequencer") { d.sound = Level::info; d.soundText = TR ("Sequencer, not tested"); return; }
 
         testChannel = d.channel;
         const double t0 = nowMs();
@@ -228,7 +234,7 @@ namespace swtd::br41nrod
             pending.push_back ({ off, testPort, juce::MidiMessage::noteOff (testChannel, testNotes[i]) });
         }
         d.sound = Level::unknown;
-        d.soundText = "Playing on ch " + juce::String (testChannel);
+        d.soundText = TRF ("Playing on ch {0}", testChannel);
     }
 
     void Soundcheck::incoming (const std::vector<MidiEvent>& events)
@@ -277,18 +283,17 @@ namespace swtd::br41nrod
             {
                 d.answers = Level::ok;
                 d.answerText = replyMaker;
-                d.notes.add ("Replies on input \"" + replyInput + "\" (that is where its keys and knobs come in)");
+                d.notes.push_back ({ TRF ("Replies on input \"{0}\" (that is where its keys and knobs come in)", replyInput), false, true });
             }
             else
             {
                 d.answers = Level::info;
-                d.answerText = "No reply (normal for many synths)";
+                d.answerText = TR ("No reply (normal for many synths)");
             }
             if (sawEcho)
             {
                 d.answers = Level::warn;
-                d.notes.insert (0, "MIDI loop: what BR41NROD sends to this device comes straight back on \"" + echoInput
-                                   + "\". Switch off MIDI Thru/Echo on the device or don't route that input back to it.");
+                d.notes.insert (d.notes.begin(), { TRF ("MIDI loop: what BR41NROD sends to this device comes straight back on \"{0}\". Switch off MIDI Thru/Echo on the device or don't route that input back to it.", echoInput), true, true });
             }
             phase = 1;
             phaseStart = t;
@@ -298,8 +303,8 @@ namespace swtd::br41nrod
         else if (phase == 1 && t - phaseStart > 1000.0)
         {
             if (sawNoteEcho && ! sawEcho)
-                d.notes.insert (0, "Echo: the test notes came back on \"" + echoInput + "\" (Local/Thru echo). If a zone listens to that input, notes double up.");
-            if (d.sound == Level::unknown) { d.sound = Level::info; d.soundText = "Did you hear it?"; }
+                d.notes.insert (d.notes.begin(), { TRF ("Echo: the test notes came back on \"{0}\" (Local/Thru echo). If a zone listens to that input, notes double up.", echoInput), true, true });
+            if (d.sound == Level::unknown) { d.sound = Level::info; d.soundText = TR ("Did you hear it?"); d.askHeard = true; }
             finishDevice();
         }
     }
@@ -329,8 +334,9 @@ namespace swtd::br41nrod
         if (! juce::isPositiveAndBelow (i, (int) devices.size())) return;
         auto& d = devices[(size_t) i];
         d.heard = heard ? 1 : -1;
+        d.askHeard = false;
         d.sound = heard ? Level::ok : Level::bad;
-        d.soundText = heard ? juce::String ("Heard it") : "Silent on ch " + juce::String (d.channel) + " - check its MIDI channel and audio cable";
+        d.soundText = heard ? TR ("Heard it") : TRF ("Silent on ch {0} - check its MIDI channel and audio cable", d.channel);
         if (onChange) onChange();
     }
 
@@ -344,26 +350,26 @@ namespace swtd::br41nrod
             int online = 0, total = 0;
             for (const auto& n : core.outputNames()) { ++total; if (core.isOutputOnline (n)) ++online; }
             const auto lost = core.lostDevices();
-            ShowItem it { "Rig connected", juce::String (online) + " of " + juce::String (total) + " devices online", Level::ok };
-            if (total == 0) { it.level = Level::bad; it.detail = "No MIDI devices found. Plug in your interface or synths."; }
-            else if (! lost.empty()) { it.level = Level::bad; it.detail = "Lost during this session: " + juce::StringArray (lost.data(), (int) lost.size()).joinIntoString (", "); }
+            ShowItem it { TR ("Rig connected"), TRF ("{0} of {1} devices online", online, total), Level::ok };
+            if (total == 0) { it.level = Level::bad; it.detail = TR ("No MIDI devices found. Plug in your interface or synths."); }
+            else if (! lost.empty()) { it.level = Level::bad; it.detail = TRF ("Lost during this session: {0}", juce::StringArray (lost.data(), (int) lost.size()).joinIntoString (", ")); }
             else if (online < total) it.level = Level::warn;
             items.push_back (it);
         }
-        items.push_back ({ "Computer stays awake", core.session.keepAwake ? "No sleep, no screen saver" : "Turn on Keep awake (Rig tab)",
+        items.push_back ({ TR ("Computer stays awake"), core.session.keepAwake ? TR ("No sleep, no screen saver") : TR ("Turn on Keep awake (Rig tab)"),
                            core.session.keepAwake ? Level::ok : Level::warn });
         {
             auto b = platform::getBattery();
            #if BR41NROD_SELFTEST
             if (core.demo) { b.available = true; b.onPower = true; b.percent = 87; }
            #endif
-            ShowItem it { "Power", "Desktop power", Level::ok };
+            ShowItem it { TR ("Laptop power"), TR ("Desktop power"), Level::ok };
             if (b.available)
             {
-                if (b.onPower) it.detail = "Plugged in (" + juce::String (b.percent) + " %)";
+                if (b.onPower) it.detail = TRF ("Plugged in ({0} %)", b.percent);
                 else
                 {
-                    it.detail = "On battery: " + juce::String (b.percent) + " %";
+                    it.detail = TRF ("On battery: {0} %", b.percent);
                     it.level = b.percent < 30 ? Level::bad : (b.percent < 60 ? Level::warn : Level::info);
                 }
             }
@@ -371,7 +377,7 @@ namespace swtd::br41nrod
         }
         {
             const int held = core.heldNoteWarnings();
-            items.push_back ({ "No hanging notes", held == 0 ? juce::String ("All quiet") : juce::String (held) + " notes held for a long time (Monitor tab)",
+            items.push_back ({ TR ("No hanging notes"), held == 0 ? TR ("All quiet") : TRN (held, "{0} note held for a long time (Monitor tab)", "{0} notes held for a long time (Monitor tab)"),
                                held == 0 ? Level::ok : Level::warn });
         }
         {
@@ -380,25 +386,25 @@ namespace swtd::br41nrod
             bool anyClock = false;
             for (const auto& d : core.session.devices) anyClock = anyClock || d.clockOn;
             if (otherClock.isNotEmpty() && anyClock)
-                items.push_back ({ "One master clock", "Second clock from " + otherClock + ": turn it off there", Level::warn });
+                items.push_back ({ TR ("One master clock"), TRF ("Second clock from {0}: turn it off there", otherClock), Level::warn });
             else
-                items.push_back ({ "One master clock", anyClock ? juce::String ("BR41NROD leads, ") + juce::String (core.engine.getTempo(), 1) + " BPM"
-                                                               : juce::String ("No device gets clock"), anyClock ? Level::ok : Level::info });
+                items.push_back ({ TR ("One master clock"), anyClock ? TRF ("BR41NROD leads, {0} BPM", juce::String (core.engine.getTempo(), 1))
+                                                               : TR ("No device gets clock"), anyClock ? Level::ok : Level::info });
         }
         {
             int withSetup = 0;
             for (const auto& s : core.session.songs) if (! s.zones.empty() || ! s.programs.empty()) ++withSetup;
             const int n = (int) core.session.songs.size();
-            items.push_back ({ "Setlist", juce::String (n) + (n == 1 ? " song" : " songs") + ", " + juce::String (withSetup) + " with zones or sounds",
+            items.push_back ({ TR ("Setlist"), TRN (n, "{0} song", "{0} songs") + ", " + TRF ("{0} with zones or sounds", withSetup),
                                withSetup == 0 ? Level::info : Level::ok });
         }
-        items.push_back ({ "Show recorder", core.recorder.isEnabled() ? juce::String ("On: every song is saved as MIDI") : juce::String ("Off (REC button in the header)"),
+        items.push_back ({ TR ("Show recorder"), core.recorder.isEnabled() ? TR ("On: every song is saved as MIDI") : TR ("Off (REC button in the header)"),
                            core.recorder.isEnabled() ? Level::ok : Level::info });
         {
             const int phones = core.remote.connectedPhones();
-            items.push_back ({ "Phone remote", core.isPhoneRemoteOn() ? (phones > 0 ? juce::String (phones) + (phones == 1 ? " phone connected" : " phones connected")
-                                                                                    : juce::String ("On, no phone connected yet"))
-                                                                      : juce::String ("Off (optional)"),
+            items.push_back ({ TR ("Phone remote"), core.isPhoneRemoteOn() ? (phones > 0 ? TRN (phones, "{0} phone connected", "{0} phones connected")
+                                                                                    : TR ("On, no phone connected yet"))
+                                                                      : TR ("Off (optional)"),
                                core.isPhoneRemoteOn() && phones > 0 ? Level::ok : Level::info });
         }
         return items;

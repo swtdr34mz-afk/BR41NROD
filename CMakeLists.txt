@@ -64,6 +64,7 @@ juce_add_gui_app (BR41NROD
     PLIST_TO_MERGE "<plist><dict><key>NSLocalNetworkUsageDescription</key><string>The phone remote lets your phone control BR41NROD over your Wi-Fi.</string></dict></plist>")
 
 target_sources (BR41NROD PRIVATE
+    app/Lang.cpp
     app/Main.cpp
     app/AppCore.cpp
     app/MainComponent.cpp
