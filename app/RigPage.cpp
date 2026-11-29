@@ -649,6 +649,10 @@ namespace swtd::br41nrod
             QrView qr;
             juce::String link;
         };
-        juce::CallOutBox::launchAsynchronously (std::make_unique<Big> (shownUrl), qr.getScreenBounds(), nullptr);
+        // Shown inside the main window (not as its own desktop window): no dark corners anywhere.
+        auto* top = getTopLevelComponent();
+        auto& src = qr.isVisible() ? static_cast<juce::Component&> (qr) : static_cast<juce::Component&> (bigQr);
+        const auto target = top->getLocalArea (&src, src.getLocalBounds());
+        bigBox = &juce::CallOutBox::launchAsynchronously (std::make_unique<Big> (shownUrl), target, top);
     }
 }

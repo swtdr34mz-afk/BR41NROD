@@ -69,6 +69,7 @@ namespace swtd::br41nrod
     public:
         explicit ZonesPage (AppCore&);
         ~ZonesPage() override;
+        void scrollToZone (int i) { if (i >= 0 && i < zoneRows.size()) zoneView.setViewPosition (0, zoneRows[i]->getY()); }
         void paint (juce::Graphics&) override;
         void resized() override;
 

@@ -46,9 +46,11 @@ namespace swtd::br41nrod
         void resized() override;
         void refresh();
         static constexpr int fullHeight = 168, compactHeight = 78;
+        void showBigQr();
+        void closeBigQr() { if (bigBox != nullptr) bigBox->dismiss(); }
 
     private:
-        void showBigQr();
+        juce::Component::SafePointer<juce::CallOutBox> bigBox;
         AppCore& core;
         juce::TextButton toggle, bigQr { "Show QR code" };
         QrView qr;
@@ -93,7 +95,9 @@ namespace swtd::br41nrod
                          nudgeBack { juce::String::fromUTF8 ("◀ Nudge") }, nudgeFwd { juce::String::fromUTF8 ("Nudge ▶") },
                          startButton { juce::String::fromUTF8 ("▶ Start all") }, stopButton { juce::String::fromUTF8 ("■ Stop all") },
                          whileStopped;
+    public:
         PhonePanel phone { core };
+    private:
 
         // Safety
         juce::TextButton keepAwake;

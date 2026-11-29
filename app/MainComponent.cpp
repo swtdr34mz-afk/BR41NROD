@@ -45,7 +45,7 @@ namespace swtd::br41nrod
        #if BR41NROD_SELFTEST
         demoScene = juce::SystemStats::getEnvironmentVariable ("BR41NROD_DEMO", {});
         demoStart = nowMs();
-        if (demoScene == "zones") showTab (Tab::zones);
+        if (demoScene == "zones" || demoScene == "arp") showTab (Tab::zones);
         else if (demoScene == "monitor") showTab (Tab::monitor);
         else if (demoScene == "soundcheck") showTab (Tab::soundcheck);
         else if (demoScene == "stage") setStageMode (true);
@@ -195,12 +195,24 @@ namespace swtd::br41nrod
             {
                 if (once (1, 0.5)) core.startStop();
             }
+            else if (demoScene == "remote")
+            {
+                if (once (1, 0.8)) core.startStop();
+                if (once (2, 1.6)) rig.phone.showBigQr();
+                if (once (3, 5.2)) rig.phone.closeBigQr();
+            }
+            else if (demoScene == "arp")
+            {
+                if (once (1, 0.3)) zones.scrollToZone (1);
+                if (once (2, 0.8)) core.startStop();
+            }
             else if (demoScene == "soundcheck")
             {
                 if (once (1, 0.5)) core.startStop();
-                if (once (2, 1.5)) soundcheck.check.runAll();
-                if (once (3, 4.2)) soundcheck.check.setHeard (0, true);
-                if (once (4, 6.0)) soundcheck.check.setHeard (2, true);
+                if (once (2, 3.6)) soundcheck.check.runAll();
+                if (once (3, 6.2)) soundcheck.check.setHeard (0, true);
+                if (once (4, 8.4)) soundcheck.check.setHeard (1, true);
+                if (once (5, 10.6)) soundcheck.check.setHeard (2, true);
             }
         }
        #endif
