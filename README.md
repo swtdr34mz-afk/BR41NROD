@@ -79,7 +79,11 @@ Setlist and settings are saved automatically next to the app settings
 
 ## First start
 
-- **macOS:** the app is not signed yet. Right-click *BR41NROD.app* → *Open* → *Open*. Only needed once.
+- **macOS:** BR41NROD is free and not registered with Apple, so macOS asks once. Move *BR41NROD.app* to
+  *Applications* and double-click it. When macOS says it cannot check the app, click *Done*, open
+  *System Settings → Privacy & Security*, scroll down and click *Open Anyway* next to BR41NROD (macOS 15 no longer
+  offers right-click → Open). If macOS says the app "is damaged", open *Terminal* and run
+  `xattr -cr /Applications/BR41NROD.app`, then start it again.
 - **Windows:** SmartScreen may warn about an unknown app. Click *More info* → *Run anyway*.
 - **Linux:** unpack and start `BR41NROD/BR41NROD` (ALSA MIDI).
 - **Phone remote and the firewall:** the first time you switch it on, Windows or macOS asks whether
