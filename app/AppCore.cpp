@@ -472,6 +472,55 @@ namespace swtd::br41nrod
             if (! session.save (sessionFile()) && onNotice)
                 onNotice (TRF ("Could not save the setlist to {0}", sessionFile().getFullPathName()));
         }
+
+        if (--sync0pCountdown <= 0) { sync0pCountdown = 30; checkSync0p(); }
+    }
+
+    // SYNC0P (SWTD AUDIO) measures how late every device plays and leaves the clock offsets in
+    // "SYNC0P Offsets.json" in our settings folder. Each hand-over is taken over once (also when
+    // it was written while BR41NROD was closed), then confirmed in "SYNC0P Offsets.applied.json".
+    void AppCore::checkSync0p()
+    {
+        const auto folder = settings.getFile().getParentDirectory();
+        const auto file = folder.getChildFile ("SYNC0P Offsets.json");
+        if (! file.existsAsFile()) return;
+        const auto modified = file.getLastModificationTime();
+        if (modified == sync0pSeen) return;
+        sync0pSeen = modified;
+
+        const auto v = juce::JSON::parse (file.loadFileAsString());
+        if (v.getProperty ("format", {}).toString() != "swtd-sync0p-offsets" || (int) v.getProperty ("version", 0) > 1) return;
+        const auto id = v.getProperty ("id", {}).toString();
+        if (id.isEmpty() || id == settings.getValue ("sync0pApplied")) return;
+
+        int count = 0;
+        if (auto* list = v.getProperty ("devices", {}).getArray())
+            for (const auto& d : *list)
+            {
+                const auto port = d.getProperty ("port", {}).toString();
+                if (port.isEmpty()) continue;
+                const bool known = session.findDevice (port) != nullptr;
+                auto& dev = session.device (port);
+                if (! known)   // a device the rig has not seen yet: take over what SYNC0P knows about it
+                {
+                    const auto role = d.getProperty ("role", {}).toString();
+                    if (role == "Synth" || role == "Drum machine" || role == "Sequencer") dev.role = role;
+                    dev.clockOn = (bool) d.getProperty ("clock", false);
+                    dev.channel = juce::jlimit (1, 16, (int) d.getProperty ("channel", 1));
+                }
+                dev.clockOffsetMs = juce::jlimit (-50.0, 50.0, (double) d.getProperty ("offsetMs", 0.0));
+                ++count;
+            }
+        settings.setValue ("sync0pApplied", id);
+        settings.saveIfNeeded();
+        sessionChanged (true);
+
+        auto* ack = new juce::DynamicObject();
+        ack->setProperty ("id", id);
+        ack->setProperty ("applied", juce::Time::getCurrentTime().toISO8601 (true));
+        ack->setProperty ("devices", count);
+        folder.getChildFile ("SYNC0P Offsets.applied.json").replaceWithText (juce::JSON::toString (juce::var (ack)));
+        if (onNotice) onNotice (TRN (count, "Clock offsets from SYNC0P set for {0} device", "Clock offsets from SYNC0P set for {0} devices"));
     }
 
     // ---------------------------------------------------------------------------------------

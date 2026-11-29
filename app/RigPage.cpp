@@ -53,9 +53,11 @@ namespace swtd::br41nrod
             core.sessionChanged (false);
         };
 
-        offset.textFromValue = [] (int v) { return (v > 0 ? "+" : "") + juce::String (v) + " " + TR ("ms"); };
-        offset.setTooltip (TR ("Shift this device's clock. Positive = later, negative = earlier. Use it when a device plays late."));
-        offset.onChange = [this] (int v) { core.session.device (portName).clockOffsetMs = v; core.sessionChanged (true); };
+        offset.step = 10;   // 1 ms per click; SYNC0P sets tenths
+        offset.textFromValue = [] (int v) { return (v > 0 ? "+" : "") + juce::String (v / 10.0, v % 10 == 0 ? 0 : 1) + " " + TR ("ms"); };
+        offset.setTooltip (TR ("Shift this device's clock. Positive = later, negative = earlier. Use it when a device plays late.") + "\n"
+                           + TR ("SYNC0P measures it for you and sets it here."));
+        offset.onChange = [this] (int v) { core.session.device (portName).clockOffsetMs = v / 10.0; core.sessionChanged (true); };
 
         styleToggle (clockButton, TR ("Clock"));
         clockButton.setTooltip (TR ("Send the master clock to this device"));
@@ -109,7 +111,7 @@ namespace swtd::br41nrod
             if (id > 0) role.setSelectedId (id, juce::dontSendNotification); else role.setText (dev.role, juce::dontSendNotification);
         }
         channel.setValue (dev.channel);
-        offset.setValue ((int) dev.clockOffsetMs);
+        offset.setValue ((int) std::lround (dev.clockOffsetMs * 10.0));
         clockButton.setToggleState (dev.clockOn, juce::dontSendNotification);
         muteButton.setToggleState (dev.muted, juce::dontSendNotification);
         const auto* pc = programEntry (false);

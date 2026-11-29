@@ -104,6 +104,11 @@ namespace swtd::br41nrod
         int saveCountdown = -1;
         int remoteCountdown = 0;
         void handleRemote (const juce::String& action, double value);
+
+        // SYNC0P hand-over: clock offsets measured by SYNC0P (see checkSync0p)
+        void checkSync0p();
+        int sync0pCountdown = 15;
+        juce::Time sync0pSeen;
         juce::String remoteState() const;
     };
 }

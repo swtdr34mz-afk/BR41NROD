@@ -37,7 +37,10 @@ the Monitor stay in standard MIDI terms (Note On, Control Change …).
 - **Setlist:** songs with tempo, program changes and keyboard zones. Changing the song sends every
   program change, sets the tempo and switches the zones in one go.
 - **Device tiles:** one per MIDI output. Channel, program for the current song, clock on/off,
-  clock offset in ms (for devices that play late), mute, notes off. Offline devices show in red.
+  clock offset in ms (for devices that play late, ±50 ms in tenths), mute, notes off. Offline devices show in red.
+- **Measured clock offsets:** [SYNC0P](https://github.com/swtdr34mz-afk/SYNC0P) measures how late each device
+  plays. Its *SEND TO BR41NROD* sets the clock offsets here by itself (while BR41NROD runs, or at its next
+  start); devices are matched by port name.
 - **Master clock:** tempo, tap tempo, nudge, Start/Stop to all clocked devices at once,
   Song Position reset on Start, optional clock while stopped.
 - **Show safety:** keeps the laptop and screen awake, shows the battery, reconnects devices by itself.
