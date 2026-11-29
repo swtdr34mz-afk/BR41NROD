@@ -2,7 +2,7 @@
 
 **The brain of your DAWless rig.** Your laptop becomes the MIDI hub of your live setup: setlist,
 program changes, master clock, keyboard splits and layers, and a stage mode you can read in the dark.
-Spoken "brainrod". Free, offline, no account, no tracking. Windows, macOS and Linux.
+Spoken "brainrod". Free, offline, no account, no tracking. Windows 10/11, macOS 11 or newer, and Linux.
 
 **Download:** [Releases](https://github.com/swtdr34mz-afk/BR41NROD/releases) ·
 **Bugs & ideas:** [Discord](https://discord.gg/38wPnGZb7) · **Support:** [Ko-fi](https://ko-fi.com/swtdr34mz)
