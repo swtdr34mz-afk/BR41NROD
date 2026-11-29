@@ -107,6 +107,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_BR41NROD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -120,3 +122,18 @@ jobs:
           name: BR41NROD ${{ needs.version.outputs.version }}
           body_path: RELEASE_NOTES.md
           files: dist/*
+
+      # Announce in Discord: one intro line, the "New in" part of the release notes, the download link.
+      # Needs the repository secret DISCORD_WEBHOOK_BR41NROD (a webhook of the channel). Skipped without it.
+      - name: Discord announcement
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        if: env.WEBHOOK != ''
+        shell: bash
+        run: |
+          NEW=$(awk '/^## New in/{on=1; next} /^## /{on=0} on' RELEASE_NOTES.md | sed '/^[[:space:]]*$/d')
+          MSG=$(printf '**BR41NROD %s is out** – the free brain for your DAWless rig (Windows, macOS, Linux).\n\n%s\n\n**Download:** https://github.com/%s/releases/tag/v%s' \
+                "$VERSION" "$NEW" "$GITHUB_REPOSITORY" "$VERSION")
+          MSG=$(printf '%s' "$MSG" | head -c 1990)
+          jq -n --arg c "$MSG" '{content: $c, username: "BR41NROD", allowed_mentions: {parse: []}}' > payload.json
+          curl -fsS -H "Content-Type: application/json" -d @payload.json "$WEBHOOK"
