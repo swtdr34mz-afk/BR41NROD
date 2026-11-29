@@ -1,24 +1,18 @@
 **BR41NROD turns your laptop into the brain of your DAWless rig.** Free, offline, no account, no tracking.
 
-## New in 1.0.0
+## New in 1.0.1
 
-- **Phone remote:** scan a QR code and your phone becomes a big red remote: next/previous song, start/stop, tap tempo, tempo ±, panic and the whole setlist. Same Wi-Fi, nothing to install on the phone.
-- **Soundcheck assistant:** one click checks every device before the show: connected, answers (MIDI identity), test sound, channel mismatches, clock. Finds MIDI loops and a second clock fighting yours. Ends with a show checklist: "READY FOR THE SHOW".
-- **Show recorder:** everything you play is saved as MIDI, one .mid file per song, lined up with the bars of the master clock. Written to disk every 10 seconds while you play. Documents → BR41NROD Recordings.
-- **One-finger chords per zone:** Major, Minor, 7, Maj7, Min7, Min9, Add9, Sus2/4, Dim, Power, Fifths, Octave, Stack 4.
-- **Arpeggiator per zone, locked to the master clock:** Up, Down, Up/Down, Random, As played. 1/4 to 1/32 with triplets, 1–4 octaves, gate, latch. Panic stops latched arps too.
-- **Russian interface (Русский):** Menu → Language. Chosen automatically when your computer runs in Russian. The phone remote follows.
-- Linux build (x64) next to Windows and macOS.
-- Menu: Discord for bugs and ideas, Ko-fi.
+- **macOS fix:** on macOS 15 (Apple Silicon) the app could show "BR41NROD is damaged and can't be opened". The app is now signed as a whole, so this message is gone.
+- macOS install steps updated for macOS 15: double-click, then *System Settings → Privacy & Security → Open Anyway* (once).
 
-## Everything from before
+## 1.0.0 in short
 
-Setlist with program changes and tempo per song, device tiles, master clock with offset per device, splits and layers, CC remap, live controls (learn any pad or pedal), stage mode in red, Monitor with plain-language MIDI, keep-awake, hot-plug, no hanging notes.
+Phone remote, soundcheck assistant, show recorder, one-finger chords and a clock-synced arpeggiator per zone, Russian interface, Linux build.
 
 ## Install
 
 - **Windows:** unzip, start `BR41NROD.exe`. SmartScreen: *More info* → *Run anyway*.
-- **macOS:** unzip, right-click `BR41NROD.app` → *Open* → *Open* (only the first time).
+- **macOS:** unzip, move `BR41NROD.app` to *Applications*, double-click. macOS 15: when it says it cannot check the app, open *System Settings → Privacy & Security* and click *Open Anyway* (only the first time). Still blocked? In *Terminal*: `xattr -cr /Applications/BR41NROD.app`
 - **Linux:** unpack and run `BR41NROD/BR41NROD`.
 - **Phone remote:** the first time you turn it on, your firewall asks. Allow it for private networks.
 

@@ -83,6 +83,9 @@ jobs:
           cp README.md "pkg/BR41NROD/README.txt"
           if [ "${{ runner.os }}" = "macOS" ]; then
             APP=$(find build -name "BR41NROD.app" -maxdepth 4 | head -1)
+            # Sign the whole bundle (ad hoc). Without it macOS 15 on Apple Silicon says the app "is damaged".
+            codesign --force --deep --sign - "$APP"
+            codesign --verify --deep --strict --verbose=2 "$APP"
             ditto -c -k --keepParent "$APP" "dist/BR41NROD-$VERSION-macOS.zip"
           elif [ "${{ runner.os }}" = "Windows" ]; then
             EXE=$(find build -name "BR41NROD.exe" | head -1)
