@@ -6,3 +6,4 @@ pkg/
 *.user
 .vs/
 .idea/
+*.pkg

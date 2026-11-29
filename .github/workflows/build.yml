@@ -92,6 +92,9 @@ jobs:
               echo "::error::Minimum macOS is not 11.0"; exit 1
             fi
             ditto -c -k --keepParent "$APP" "dist/BR41NROD-$VERSION-macOS.zip"
+            # the installer: the app in Applications, no Gatekeeper trouble (packaging/macos/build_pkg.sh)
+            mkdir -p pkgsrc && cp -R "$APP" pkgsrc/
+            packaging/macos/build_pkg.sh pkgsrc "dist/BR41NROD-$VERSION-macOS.pkg" "$VERSION"
           elif [ "${{ runner.os }}" = "Windows" ]; then
             EXE=$(find build -name "BR41NROD.exe" | head -1)
             cp "$EXE" "pkg/BR41NROD/"
