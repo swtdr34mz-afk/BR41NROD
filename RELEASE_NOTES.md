@@ -1,9 +1,9 @@
 **BR41NROD turns your laptop into the brain of your DAWless rig.** Free, offline, no account, no tracking.
 
-## New in 1.0.1
+## New in 1.0.2
 
-- **macOS fix:** on macOS 15 (Apple Silicon) the app could show "BR41NROD is damaged and can't be opened". The app is now signed as a whole, so this message is gone.
-- macOS install steps updated for macOS 15: double-click, then *System Settings → Privacy & Security → Open Anyway* (once).
+- **macOS fix:** 1.0.0 and 1.0.1 only opened on the newest macOS (26) and said "can't be opened with this version of macOS" everywhere else. BR41NROD now runs on **macOS 11 Big Sur and newer**, Intel and Apple Silicon.
+- The Mac app is signed as a whole (since 1.0.1), so macOS no longer calls it "damaged".
 
 ## 1.0.0 in short
 
