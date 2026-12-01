@@ -1,3 +1,5 @@
+# The Mac job uses an Intel runner (macos-15-intel): Apple-Silicon runners were often not available
+# (jobs cancelled after waiting). The download is still Universal (Intel + Apple Silicon).
 # Mac runners are scarce (a few at a time for the whole account): the Mac builds only on a release (tag, release,
 # manual run, a merge that publishes a new version) and on a pull request labelled 'mac' (set right before the merge) - not on every push.
 name: Build
@@ -46,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'mac') || needs.version.outputs.release == 'true') && '[{"os":"windows-latest","name":"Windows"},{"os":"macos-latest","name":"macOS"},{"os":"ubuntu-22.04","name":"Linux"}]' || '[{"os":"windows-latest","name":"Windows"},{"os":"ubuntu-22.04","name":"Linux"}]') }}
+        include: ${{ fromJSON((github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'mac') || needs.version.outputs.release == 'true') && '[{"os":"windows-latest","name":"Windows"},{"os":"macos-15-intel","name":"macOS"},{"os":"ubuntu-22.04","name":"Linux"}]' || '[{"os":"windows-latest","name":"Windows"},{"os":"ubuntu-22.04","name":"Linux"}]') }}
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
 
