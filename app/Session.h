@@ -8,6 +8,8 @@
 #include "Arp.h"
 #include "Routing.h"
 
+#include <array>
+
 #include <vector>
 
 namespace swtd::br41nrod
@@ -46,10 +48,21 @@ namespace swtd::br41nrod
         ArpSettings arp;                // mode Off = notes play directly
     };
 
+    struct GrooveSettings
+    {
+        enum Mode { straight = 0, shuffle8, shuffle16, feel };
+        int mode = straight;
+        int swing = 58;                 // shuffle, 50..75 %
+        int amount = 100;               // feel, 0..100 %
+        juce::String name;              // feel: the file it came from
+        std::array<float, 16> offsets {};   // feel: per sixteenth
+    };
+
     struct Song
     {
         juce::String name { "New song" };
         double bpm = 120.0;
+        GrooveSettings groove;
         std::vector<ProgramChange> programs;
         std::vector<Zone> zones;
     };

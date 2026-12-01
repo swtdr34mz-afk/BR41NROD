@@ -1,6 +1,15 @@
 **BR41NROD turns your laptop into the brain of your DAWless rig.** Free, offline, no account, no tracking.
 
-## New in 1.1.0
+## New in 1.2.0
+
+- **Groove for the master clock:** shuffle on 8ths or 16ths (50–75 %), per song. The clock itself swings, so every device that follows BR41NROD's clock plays with the same shuffle, even drum machines without a swing setting. The arpeggiators swing along.
+- **Feel of a real drummer:** load a played MIDI groove (or a groove template exported as MIDI from Cubase, Nuendo or Logic) or a **breakbeat WAV/AIFF**. BR41NROD measures how far every 16th sits off the grid and puts that feel on the clock, with an amount control.
+- Nudge moved next to TAP to make room for the groove.
+- Note: some devices smooth an incoming clock and swing less than others.
+
+Idea from a YouTube comment, thanks.
+
+## 1.1.0
 
 - **Works with SYNC0P:** the new SWTD AUDIO tool [SYNC0P](https://github.com/swtdr34mz-afk/SYNC0P) measures how late each of your devices plays. Press *SEND TO BR41NROD* there and BR41NROD sets the clock offset of every device by itself, right away or at its next start.
 - **Finer clock offset:** now in tenths of a millisecond and up to ±50 ms (was ±20 ms). A click on − / + still moves it by 1 ms.

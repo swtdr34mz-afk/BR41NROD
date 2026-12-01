@@ -41,6 +41,7 @@ the Monitor stay in standard MIDI terms (Note On, Control Change …).
 - **Measured clock offsets:** [SYNC0P](https://github.com/swtdr34mz-afk/SYNC0P) measures how late each device
   plays. Its *SEND TO BR41NROD* sets the clock offsets here by itself (while BR41NROD runs, or at its next
   start); devices are matched by port name.
+- **Groove:** shuffle (8ths or 16ths) or the feel of a real drummer, taken from a MIDI file or a breakbeat WAV, put on the master clock: every clocked device and the arps play with it. Per song.
 - **Master clock:** tempo, tap tempo, nudge, Start/Stop to all clocked devices at once,
   Song Position reset on Start, optional clock while stopped.
 - **Show safety:** keeps the laptop and screen awake, shows the battery, reconnects devices by itself.

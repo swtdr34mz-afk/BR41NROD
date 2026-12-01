@@ -92,9 +92,15 @@ namespace swtd::br41nrod
 
         // Clock
         juce::TextButton minus { juce::String::fromUTF8 ("−") }, tapButton { TR ("TAP") }, plus { "+" },
-                         nudgeBack { TR ("◀ Nudge") }, nudgeFwd { TR ("Nudge ▶") },
+                         nudgeBack { juce::String::fromUTF8 ("◀") }, nudgeFwd { juce::String::fromUTF8 ("▶") },
                          startButton { TR ("▶ Start all") }, stopButton { TR ("■ Stop all") },
                          whileStopped;
+        // Groove
+        LabelledCombo grooveBox { TR ("Groove") };
+        Stepper swing { TR ("Swing"), 50, 75, 58 }, grooveAmount { TR ("Amount"), 0, 100, 100 };
+        std::unique_ptr<juce::FileChooser> grooveChooser;
+        void refreshGroove();
+        void loadGrooveFile();
     public:
         PhonePanel phone { core };
     private:

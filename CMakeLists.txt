@@ -4,7 +4,7 @@ cmake_minimum_required (VERSION 3.22)
 # own macOS version becomes the minimum (1.0.0 and 1.0.1 only opened on macOS 26).
 set (CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 
-project (BR41NROD VERSION 1.1.0 LANGUAGES C CXX)
+project (BR41NROD VERSION 1.2.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,7 +19,8 @@ add_library (br41nrod_core STATIC
     core/Clock.cpp
     core/Arp.cpp
     core/MidiFile.cpp
-    core/HttpLite.cpp)
+    core/HttpLite.cpp
+    core/Groove.cpp)
 target_include_directories (br41nrod_core PUBLIC core)
 target_compile_features (br41nrod_core PUBLIC cxx_std_20)
 
@@ -103,6 +104,7 @@ target_link_libraries (BR41NROD
         br41nrod_core
         BR41NROD_Web
         juce::juce_audio_basics
+        juce::juce_audio_formats
         juce::juce_audio_devices
         juce::juce_events
         juce::juce_graphics

@@ -8,6 +8,7 @@
 #include "../core/Arp.h"
 #include "../core/MidiFile.h"
 #include "../core/HttpLite.h"
+#include "../core/Groove.h"
 
 #include <algorithm>
 #include <array>
@@ -702,6 +703,84 @@ static void testHttp()
     CHECK (sameSecret ("4711", "4711") && ! sameSecret ("4711", "4712") && ! sameSecret ("471", "4711"));
 }
 
+static void testGroove()
+{
+    // Straight: nothing moves
+    Groove st;
+    CHECK (st.isStraight() && st.warp (5.3) == 5.3 && st.unwarp (7.1) == 7.1);
+
+    // 16th shuffle at 66.7 %: the off-beat 16ths move a third of a 16th later
+    auto g = Groove::shuffle (16, 200.0 / 3.0);
+    CHECK (std::abs (g.warp (1.0) - (1.0 + 1.0 / 3.0)) < 1e-6);
+    CHECK (std::abs (g.warp (2.0) - 2.0) < 1e-9);
+    CHECK (std::abs (g.warp (17.0) - (17.0 + 1.0 / 3.0)) < 1e-6);   // every bar
+    // 8th shuffle at 75 %: the off-beat 8th lands three quarters into the beat
+    auto g8 = Groove::shuffle (8, 75.0);
+    CHECK (std::abs (g8.warp (2.0) - 3.0) < 1e-6);
+    CHECK (std::abs (g8.warp (4.0) - 4.0) < 1e-9);
+
+    // warp/unwarp round trip and always moving forward, also for a wild groove
+    Groove w; for (int i = 0; i < 16; ++i) w.offsets[(size_t) i] = (float) ((i * 37 % 11) / 10.0 - 0.5);
+    bool forward = true, round = true;
+    double last = -1e9;
+    for (double x = -20.0; x < 50.0; x += 0.013)
+    {
+        const double y = w.warp (x);
+        forward = forward && y > last;
+        last = y;
+        round = round && std::abs (w.unwarp (y) - x) < 1e-6;
+    }
+    CHECK (forward);
+    CHECK (round);
+    w.amount = 0.0f;
+    CHECK (w.isStraight());
+
+    // A played MIDI groove: hats on every 16th, off-beats 20 ticks late (96 ppq), downbeats exact
+    RecordedTrack tr { "Drums", {} };
+    for (int bar = 0; bar < 2; ++bar)
+        for (int s16 = 0; s16 < 16; ++s16)
+        {
+            const double tick = (bar * 16 + s16) * 24 + (s16 % 2 ? 7.2 : 0.0);   // 7.2 ticks = 0.3 sixteenth
+            RecordedEvent e; e.timeMs = tick * 500.0 / 96.0; e.size = 3; e.bytes[0] = 0x99; e.bytes[1] = 42; e.bytes[2] = 100;
+            tr.events.push_back (e);
+            RecordedEvent off = e; off.timeMs += 20; off.bytes[0] = 0x89; off.bytes[2] = 0; tr.events.push_back (off);
+        }
+    std::stable_sort (tr.events.begin(), tr.events.end(), [] (auto& a, auto& b) { return a.timeMs < b.timeMs; });
+    const auto file = writeMidiFile ("groove", { tr }, { { 0.0, 120.0 } }, 0.0, 4000.0, 96);
+    const auto r = grooveFromMidiFile (file);
+    CHECK (r.ok && r.hits == 32 && r.bars == 2 && std::abs (r.bpm - 120.0) < 0.01);
+    CHECK (std::abs (r.groove.offsets[1] - 0.3f) < 0.02f && std::abs (r.groove.offsets[2]) < 0.02f && std::abs (r.groove.offsets[15] - 0.3f) < 0.02f);
+
+    // Exactly quantized MIDI: no feel
+    RecordedTrack q { "Q", {} };
+    for (int i = 0; i < 16; ++i) { RecordedEvent e; e.timeMs = i * 125.0; e.size = 3; e.bytes[0] = 0x90; e.bytes[1] = 36; e.bytes[2] = 90; q.events.push_back (e); }
+    CHECK (! grooveFromMidiFile (writeMidiFile ("q", { q }, { { 0.0, 120.0 } }, 0.0, 2000.0, 96)).ok);
+    CHECK (! grooveFromMidiFile ({ 1, 2, 3 }).ok);
+
+    // A breakbeat as audio: 2 bars at 100 BPM, clicks on 8ths, off-beat 8ths 30 ms late
+    const double sr = 44100.0, bpm = 100.0;
+    const double loop = 2 * 240.0 / bpm;
+    std::vector<float> audio ((size_t) (loop * sr), 0.0f);
+    std::vector<double> truth;
+    for (int k = 0; k < 16; ++k)
+    {
+        const double t = k * 60.0 / bpm / 2.0 + (k % 2 ? 0.030 : 0.0);
+        truth.push_back (t);
+        const size_t s0 = (size_t) (t * sr);
+        for (size_t j = 0; j < 2000 && s0 + j < audio.size(); ++j)
+            audio[s0 + j] += (float) (0.8 * std::exp (-(double) j / 300.0) * ((j * 7919 % 13) / 6.0 - 1.0));
+    }
+    const auto hits = detectHits (audio.data(), (int) audio.size(), sr);
+    CHECK (hits.size() == 16);
+    bool near = hits.size() == 16;
+    for (size_t k = 0; near && k < 16; ++k) near = std::abs (hits[k] - truth[k]) < 0.006;
+    CHECK (near);
+    const auto rb = grooveFromHits (hits, loop);
+    CHECK (rb.ok && rb.bars == 2 && std::abs (rb.bpm - 100.0) < 0.01);
+    const double expect = 0.030 / (60.0 / bpm / 4.0);   // 30 ms in sixteenths = 0.2
+    CHECK (std::abs (rb.groove.offsets[2] - expect) < 0.04 && std::abs (rb.groove.offsets[4]) < 0.04);
+}
+
 int main()
 {
     testDescribe();
@@ -720,6 +799,7 @@ int main()
     testArpThreads();
     testMidiFile();
     testHttp();
+    testGroove();
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

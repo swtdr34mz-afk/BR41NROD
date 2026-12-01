@@ -19,6 +19,7 @@ namespace swtd::br41nrod
         double bpm() const noexcept      { return tempo; }
         double periodMs() const noexcept { return 60000.0 / (tempo * ppqn); }
         double tickTime (int64_t tick) const noexcept { return origin + (double) (tick - baseTick) * periodMs(); }
+        double timeAtTick (double tick) const noexcept { return origin + (tick - (double) baseTick) * periodMs(); }
         int64_t tickAt (double nowMs) const noexcept;         // last tick at or before nowMs (-1 before start)
         double tickPosition (double nowMs) const noexcept     // fractional ticks, for the arpeggiators
         { return (double) baseTick + (nowMs - origin) / periodMs(); }
