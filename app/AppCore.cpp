@@ -1,5 +1,7 @@
 #include "AppCore.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include "Platform.h"
 #include "HttpLite.h"
 
@@ -34,6 +36,7 @@ namespace swtd::br41nrod
         setKeepAwake (session.keepAwake);
         engine.setClockSendWhileStopped (session.clockWhileStopped);
         engine.setTempo (session.song().bpm);
+        applyGroove();
         rebuildRouting();
 
         recorder.songChanged (session.currentSong, session.song().name, session.song().bpm);
@@ -147,6 +150,7 @@ namespace swtd::br41nrod
 
         recorder.songChanged (index, song.name, song.bpm);
         engine.setTempo (song.bpm);
+        applyGroove();
 
         int sent = 0;
         for (const auto& pc : song.programs)
@@ -239,6 +243,78 @@ namespace swtd::br41nrod
           << ",\"lang\":\"" << lang::code() << "\""
           << ",\"lost\":[" << lost << "],\"songs\":[" << songs << "]}";
         return j;
+    }
+
+    Groove AppCore::makeGroove (const GrooveSettings& g)
+    {
+        switch (g.mode)
+        {
+            case GrooveSettings::shuffle8:  return Groove::shuffle (8, g.swing);
+            case GrooveSettings::shuffle16: return Groove::shuffle (16, g.swing);
+            case GrooveSettings::feel:
+            {
+                Groove x;
+                x.offsets = g.offsets;
+                x.amount = (float) g.amount / 100.0f;
+                return x;
+            }
+            default: return {};
+        }
+    }
+
+    juce::String AppCore::grooveLabel (const GrooveSettings& g)
+    {
+        switch (g.mode)
+        {
+            case GrooveSettings::shuffle8:  return TRF ("Shuffle 8th {0} %", g.swing);
+            case GrooveSettings::shuffle16: return TRF ("Shuffle 16th {0} %", g.swing);
+            case GrooveSettings::feel:      return TRF ("Feel: {0} {1} %", g.name, g.amount);
+            default: return {};
+        }
+    }
+
+    void AppCore::applyGroove()
+    {
+        engine.setGroove (makeGroove (session.song().groove));
+    }
+
+    bool AppCore::loadGroove (const juce::File& f, juce::String& message)
+    {
+        GrooveResult r;
+        const auto ext = f.getFileExtension().toLowerCase();
+        if (ext == ".mid" || ext == ".midi" || ext == ".smf")
+        {
+            juce::MemoryBlock mb;
+            if (! f.loadFileAsData (mb)) { message = TR ("Could not read the file"); return false; }
+            std::vector<uint8_t> bytes ((const uint8_t*) mb.getData(), (const uint8_t*) mb.getData() + mb.getSize());
+            r = grooveFromMidiFile (bytes);
+        }
+        else
+        {
+            juce::AudioFormatManager fm;
+            fm.registerBasicFormats();
+            std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (f));
+            if (reader == nullptr) { message = TR ("This is neither a MIDI file nor an audio file BR41NROD can read"); return false; }
+            const auto n = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 60.0));
+            juce::AudioBuffer<float> buf ((int) reader->numChannels, n);
+            reader->read (&buf, 0, n, 0, true, true);
+            std::vector<float> mono ((size_t) n, 0.0f);
+            for (int ch = 0; ch < buf.getNumChannels(); ++ch)
+                for (int i = 0; i < n; ++i) mono[(size_t) i] += buf.getSample (ch, i) / (float) buf.getNumChannels();
+            const auto hits = detectHits (mono.data(), n, reader->sampleRate);
+            r = grooveFromHits (hits, n / reader->sampleRate);
+        }
+        if (! r.ok) { message = TR (r.message.c_str()); return false; }
+
+        auto& g = session.song().groove;
+        g.mode = GrooveSettings::feel;
+        g.name = f.getFileNameWithoutExtension().substring (0, 24);
+        g.offsets = r.groove.offsets;
+        if (g.amount <= 0) g.amount = 100;
+        applyGroove();
+        sessionChanged (false);
+        message = TRF ("Groove \"{0}\": {1} bars at {2} BPM, {3} hits", g.name, r.bars, juce::String (r.bpm, 1), r.hits);
+        return true;
     }
 
     void AppCore::setRecording (bool b)

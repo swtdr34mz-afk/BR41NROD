@@ -60,6 +60,12 @@ namespace swtd::br41nrod
         void performAction (Action a, const juce::String& param);
         void setRecording (bool);
 
+        // ---- Groove (shuffle / feel of the master clock, per song) -------------------
+        void applyGroove();                                   // after changing session.song().groove
+        bool loadGroove (const juce::File& midiOrAudio, juce::String& message);   // into the current song
+        static Groove makeGroove (const GrooveSettings&);
+        static juce::String grooveLabel (const GrooveSettings&);
+
         // ---- Phone remote -----------------------------------------------------------
         void setPhoneRemote (bool);
         void newPhoneKey();                    // old links stop working

@@ -237,8 +237,8 @@ namespace swtd::br41nrod
         tapButton.setTooltip (TR ("Tap a few times in tempo (key T)"));
         nudgeBack.onClick = [this] { core.engine.nudgeClock (5.0); };
         nudgeFwd.onClick  = [this] { core.engine.nudgeClock (-5.0); };
-        nudgeBack.setTooltip (TR ("Shift the clock 5 ms later, to line up with a band or drummer"));
-        nudgeFwd.setTooltip (TR ("Shift the clock 5 ms earlier"));
+        nudgeBack.setTooltip (TR ("Nudge: shift the clock 5 ms later, to line up with a band or drummer"));
+        nudgeFwd.setTooltip (TR ("Nudge: shift the clock 5 ms earlier"));
         startButton.onClick = [this] { if (! core.engine.isTransportRunning()) core.startStop(); };
         stopButton.onClick = [this] { core.stopAll(); };
         stylePrimary (startButton);
@@ -248,6 +248,30 @@ namespace swtd::br41nrod
         whileStopped.onClick = [this] { core.session.clockWhileStopped = whileStopped.getToggleState(); core.sessionChanged (false); };
         for (auto* b : { &minus, &tapButton, &plus, &nudgeBack, &nudgeFwd, &startButton, &stopButton, &whileStopped })
             addAndMakeVisible (b);
+
+        // Groove: shuffle or the feel of a real drummer, for every device on the master clock
+        grooveBox.box.setTooltip (TR ("Shuffle or the feel of a real drummer for the master clock: every clocked device and the arps play with it. Load a played MIDI groove (or a groove template exported as MIDI from Cubase, Nuendo or Logic) or a breakbeat WAV."));
+        grooveBox.box.onChange = [this]
+        {
+            const int id = grooveBox.box.getSelectedId();
+            if (id == 10) { refreshGroove(); loadGrooveFile(); return; }
+            if (id < 1 || id > 4) return;
+            core.session.song().groove.mode = id - 1;
+            core.applyGroove();
+            core.sessionChanged (false);
+            refreshGroove();
+        };
+        swing.textFromValue = [] (int v) { return juce::String (v) + " %"; };
+        swing.setTooltip (TR ("50 % = straight, 66 % = triplet shuffle, 75 % = hard shuffle"));
+        swing.onChange = [this] (int v) { core.session.song().groove.swing = v; core.applyGroove(); core.sessionChanged (false); };
+        grooveAmount.textFromValue = [] (int v) { return juce::String (v) + " %"; };
+        grooveAmount.step = 5;
+        grooveAmount.setTooltip (TR ("How much of the drummer's feel is used"));
+        grooveAmount.onChange = [this] (int v) { core.session.song().groove.amount = v; core.applyGroove(); core.sessionChanged (false); };
+        addAndMakeVisible (grooveBox);
+        addChildComponent (swing);
+        addChildComponent (grooveAmount);
+        refreshGroove();
 
         styleToggle (keepAwake, TR ("Keep laptop awake"));
         keepAwake.setToggleState (core.session.keepAwake, juce::dontSendNotification);
@@ -269,8 +293,47 @@ namespace swtd::br41nrod
         if (core.outputNames() != tileNames) rebuildTiles();
         else for (auto* t : tiles) t->refresh();
         whileStopped.setToggleState (core.session.clockWhileStopped, juce::dontSendNotification);
+        refreshGroove();
         keepAwake.setToggleState (core.session.keepAwake, juce::dontSendNotification);
         repaint();
+    }
+
+    void RigPage::refreshGroove()
+    {
+        const auto& g = core.session.song().groove;
+        auto& b = grooveBox.box;
+        b.clear (juce::dontSendNotification);
+        b.addItem (TR ("Straight"), 1);
+        b.addItem (TR ("Shuffle 8th"), 2);
+        b.addItem (TR ("Shuffle 16th"), 3);
+        if (g.name.isNotEmpty()) b.addItem (TRF ("Feel: {0}", g.name), 4);
+        b.addSeparator();
+        b.addItem (TR ("Load feel from MIDI or WAV…"), 10);
+        b.setSelectedId (g.mode == GrooveSettings::feel && g.name.isEmpty() ? 1 : g.mode + 1, juce::dontSendNotification);
+        swing.setValue (g.swing);
+        grooveAmount.setValue (g.amount);
+        const bool isShuffle = g.mode == GrooveSettings::shuffle8 || g.mode == GrooveSettings::shuffle16;
+        swing.setVisible (isShuffle || g.mode == GrooveSettings::straight);
+        swing.setEnabled (isShuffle);
+        swing.setAlpha (isShuffle ? 1.0f : 0.4f);
+        grooveAmount.setVisible (g.mode == GrooveSettings::feel);
+    }
+
+    void RigPage::loadGrooveFile()
+    {
+        grooveChooser = std::make_unique<juce::FileChooser> (TR ("Load a groove: MIDI file or drum loop"),
+                                                             juce::File::getSpecialLocation (juce::File::userMusicDirectory),
+                                                             "*.mid;*.midi;*.wav;*.aif;*.aiff;*.flac");
+        grooveChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
+        {
+            const auto f = fc.getResult();
+            if (f == juce::File()) return;
+            juce::String message;
+            const bool ok = core.loadGroove (f, message);
+            refreshGroove();
+            if (ok) { if (core.onNotice) core.onNotice (message); }
+            else juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, TR ("No groove found"), message);
+        });
     }
 
     void RigPage::rebuildTiles()
@@ -394,30 +457,35 @@ namespace swtd::br41nrod
         auto c = clockArea;
         safetyArea = c.removeFromBottom (170);
         c.removeFromBottom (16);
-        const bool roomy = c.getHeight() >= 300 + 16 + PhonePanel::fullHeight;
+        const bool roomy = c.getHeight() >= 294 + 16 + PhonePanel::fullHeight;   // clock panel needs at least 294
         phone.setBounds (c.removeFromBottom (roomy ? PhonePanel::fullHeight : PhonePanel::compactHeight));
         c.removeFromBottom (16);
         clockArea = c;
         auto ci = c.reduced (14);
         ci.removeFromTop (22);
-        bpmArea = ci.removeFromTop (juce::jlimit (52, 76, ci.getHeight() - 236));
+        bpmArea = ci.removeFromTop (juce::jlimit (44, 76, ci.getHeight() - 200));
         ci.removeFromTop (8);
         beatArea = ci.removeFromTop (14);
-        ci.removeFromTop (12);
-        auto row = ci.removeFromTop (34);
-        const int third = (row.getWidth() - 12) / 3;
-        minus.setBounds (row.removeFromLeft (third)); row.removeFromLeft (6);
-        tapButton.setBounds (row.removeFromLeft (third)); row.removeFromLeft (6);
-        plus.setBounds (row);
-        ci.removeFromTop (6);
-        auto row2 = ci.removeFromTop (30);
-        nudgeBack.setBounds (row2.removeFromLeft ((row2.getWidth() - 6) / 2)); row2.removeFromLeft (6);
-        nudgeFwd.setBounds (row2);
-        ci.removeFromTop (10);
+        ci.removeFromTop (8);
+        auto row = ci.removeFromTop (34);   // − TAP + | ◀ ▶ (nudge)
+        const int unit = (row.getWidth() - 4 * 6 - 6) / 6;
+        minus.setBounds (row.removeFromLeft (unit)); row.removeFromLeft (6);
+        tapButton.setBounds (row.removeFromLeft (unit * 2)); row.removeFromLeft (6);
+        plus.setBounds (row.removeFromLeft (unit)); row.removeFromLeft (12);
+        nudgeBack.setBounds (row.removeFromLeft ((row.getWidth() - 6) / 2)); row.removeFromLeft (6);
+        nudgeFwd.setBounds (row);
+        ci.removeFromTop (8);
+        auto grow = ci.removeFromTop (44);
+        auto stepArea = grow.removeFromRight (grow.getWidth() * 2 / 5);
+        grow.removeFromRight (6);
+        grooveBox.setBounds (grow);
+        swing.setBounds (stepArea);
+        grooveAmount.setBounds (stepArea);
+        ci.removeFromTop (8);
         auto row3 = ci.removeFromTop (38);
         startButton.setBounds (row3.removeFromLeft ((row3.getWidth() - 6) / 2)); row3.removeFromLeft (6);
         stopButton.setBounds (row3);
-        ci.removeFromTop (10);
+        ci.removeFromTop (8);
         whileStopped.setBounds (ci.removeFromTop (30));
 
         auto si = safetyArea.reduced (14);
@@ -459,6 +527,11 @@ namespace swtd::br41nrod
         g.setColour (good);
         g.setFont (fonts::mono (44.0f));
         g.drawText (juce::String (core.engine.getTempo(), 1), bpmArea.reduced (14, 0), juce::Justification::centredLeft);
+        {
+            const auto gl = AppCore::grooveLabel (core.session.song().groove);
+            if (gl.isNotEmpty())
+                drawLabel (g, gl, bpmArea.reduced (14, 8), juce::Justification::topRight, warn);
+        }
         drawLabel (g, running ? TR ("BPM  playing") : TR ("BPM  stopped"), bpmArea.reduced (14, 10), juce::Justification::bottomRight,
                    running ? goodSoft : label);
 

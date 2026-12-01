@@ -10,6 +10,7 @@
 
 #include "Arp.h"
 #include "Clock.h"
+#include "Groove.h"
 #include "MidiEvent.h"
 #include "Routing.h"
 #include "SpscFifo.h"
@@ -69,6 +70,7 @@ namespace swtd::br41nrod
         void setTempo (double bpm);
         double getTempo() const;
         void nudgeClock (double ms);
+        void setGroove (const Groove&);       // shuffle / feel of the master clock (and the arps)
         void startTransport();
         void stopTransport();
         bool isTransportRunning() const { return transportRunning.load(); }
@@ -103,6 +105,8 @@ namespace swtd::br41nrod
         // Master clock state (shared with the clock thread under clockLock)
         mutable juce::SpinLock clockLock;
         ClockTimeline timeline;
+        Groove groove;
+        int64_t nextMusicalTick (double realMs) const;   // first clock tick after this moment, with the groove
         struct DestState { int port; double delayMs; int64_t nextTick; bool pendingStart; };
         std::vector<DestState> clockDests;
         bool sendWhileStopped = true;

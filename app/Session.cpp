@@ -78,6 +78,16 @@ namespace swtd::br41nrod
         {
             auto o = obj();
             set (o, "name", s.name); set (o, "bpm", s.bpm);
+            if (s.groove.mode != GrooveSettings::straight)
+            {
+                auto g = obj();
+                set (g, "mode", s.groove.mode); set (g, "swing", s.groove.swing); set (g, "amount", s.groove.amount);
+                set (g, "name", s.groove.name);
+                juce::Array<juce::var> offs;
+                for (auto v : s.groove.offsets) offs.add (juce::var ((double) std::round (v * 1000.0f) / 1000.0));
+                set (g, "offsets", juce::var (offs));
+                set (o, "groove", g);
+            }
             set (o, "programs", arr (s.programs, [] (const ProgramChange& p)
             {
                 auto x = obj();
@@ -139,6 +149,16 @@ namespace swtd::br41nrod
             Song song;
             song.name = gets (o, "name", "Song");
             song.bpm = juce::jlimit (20.0, 300.0, getd (o, "bpm", 120.0));
+            if (auto g = get (o, "groove"); g.isObject())
+            {
+                song.groove.mode = juce::jlimit (0, 3, geti (g, "mode", 0));
+                song.groove.swing = juce::jlimit (50, 75, geti (g, "swing", 58));
+                song.groove.amount = juce::jlimit (0, 100, geti (g, "amount", 100));
+                song.groove.name = gets (g, "name");
+                if (auto* offs = get (g, "offsets").getArray())
+                    for (int i = 0; i < juce::jmin (16, offs->size()); ++i)
+                        song.groove.offsets[(size_t) i] = (float) juce::jlimit (-1.5, 1.5, (double) (*offs)[i]);
+            }
             song.programs = unarr<ProgramChange> (get (o, "programs"), [] (const juce::var& x)
             {
                 ProgramChange p;

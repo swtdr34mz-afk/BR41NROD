@@ -1,5 +1,6 @@
 #include "MidiEngine.h"
 
+#include <cmath>
 #include <algorithm>
 #include <thread>
 
@@ -323,7 +324,7 @@ namespace swtd::br41nrod
         for (const auto& x : d)
         {
             const double delay = x.offsetMs - minOffset;   // everything >= 0
-            int64_t next = timeline.tickAt (now - delay) + 1;
+            int64_t next = nextMusicalTick (now - delay);
             bool pending = false;
             for (const auto& old : clockDests)
                 if (old.port == x.port) { next = old.nextTick; pending = old.pendingStart; }
@@ -394,28 +395,41 @@ namespace swtd::br41nrod
         return timeline.tickTime (barTick);
     }
 
+    void MidiEngine::setGroove (const Groove& g)
+    {
+        const juce::SpinLock::ScopedLockType sl (clockLock);
+        groove = g;
+        const double now = nowMs();
+        for (auto& d : clockDests) if (! d.pendingStart) d.nextTick = nextMusicalTick (now - d.delayMs);
+    }
+
+    int64_t MidiEngine::nextMusicalTick (double realMs) const
+    {
+        return (int64_t) std::floor (groove.unwarpTicks (timeline.tickPosition (realMs)) + 1e-9) + 1;
+    }
+
     void MidiEngine::clockTick()
     {
         const juce::SpinLock::ScopedLockType sl (clockLock);
         const double now = nowMs();
         const bool running = transportRunning.load();
 
-        arps.process (timeline.tickPosition (now), sink);
+        arps.process (groove.unwarpTicks (timeline.tickPosition (now)), sink);   // arps follow the groove
 
         for (auto& d : clockDests)
         {
             if (! running && ! sendWhileStopped)
             {
-                d.nextTick = timeline.tickAt (now - d.delayMs) + 1;
+                d.nextTick = nextMusicalTick (now - d.delayMs);
                 continue;
             }
             for (int guard = 0; guard < 8; ++guard)
             {
-                const double due = timeline.tickTime (d.nextTick) + d.delayMs;
+                const double due = timeline.timeAtTick (groove.warpTicks ((double) d.nextTick)) + d.delayMs;
                 if (due > now) break;
                 if (now - due > 100.0)   // laptop was busy or asleep: jump ahead instead of a burst of ticks
                 {
-                    d.nextTick = timeline.tickAt (now - d.delayMs) + 1;
+                    d.nextTick = nextMusicalTick (now - d.delayMs);
                     break;
                 }
                 if (d.pendingStart && d.nextTick == 0)
