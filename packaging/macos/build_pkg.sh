@@ -4,7 +4,7 @@
 #   packaging/macos/build_pkg.sh <folder with the bundles> <output .pkg> [version]
 # Without a version given it comes from VERSION (if there) or the project() line in CMakeLists.txt.
 #
-# Where it installs: "for all users" puts the plugins in /Library/Audio/Plug-Ins/{VST3,Components} and the app in
+# Where it installs: "for all users" puts the plugins in /Library/Audio/Plug-Ins/{VST3/SWTDR34MZ,Components} and the app in
 # /Applications; "only for me" puts them in the same folders in the home folder (~/Library/..., ~/Applications).
 # Files that the Installer puts in place carry no quarantine flag, so no xattr in the Terminal is needed.
 #
@@ -48,6 +48,8 @@ component() {
     cat > "$work/scripts-$id/preinstall" <<EOF
 #!/bin/sh
 [ -n "\$2" ] && [ -d "\$2/$name" ] && rm -rf "\$2/$name"
+# (VST3) a copy right in VST3, from before VST3/SWTDR34MZ: the DAW would see it twice
+[ -n "\$2" ] && [ "\$(basename "\$2")" = SWTDR34MZ ] && [ -d "\$(dirname "\$2")/$name" ] && rm -rf "\$(dirname "\$2")/$name"
 exit 0
 EOF
     # a new AU shows up in the hosts without a restart of the Mac
@@ -76,7 +78,7 @@ EOF
 shopt -s nullglob
 n=0
 for b in "$src"/*.vst3; do
-    component vst3 "$b" /Library/Audio/Plug-Ins/VST3 "VST3 plugin" \
+    component vst3 "$b" /Library/Audio/Plug-Ins/VST3/SWTDR34MZ "VST3 plugin" \
         "$(basename "$b"), for Ableton Live, Cubase, Bitwig, Reaper, FL Studio and other VST3 hosts."
     n=$((n + 1))
 done
