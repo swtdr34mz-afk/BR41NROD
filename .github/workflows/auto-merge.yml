@@ -1,0 +1,46 @@
+# Merges a pull request by itself once everything is green - PRs get the label "automerge" (or "mac", which is set
+# right before the merge). It waits for the build of the PR's newest commit: Windows, Linux and the Mac build must
+# all have passed. A PR labelled "hold" stays open. After the merge it starts the release by hand, because a merge
+# made by this workflow does not start other workflows: auto-release.yml if the repo has one, else the build on main
+# (which releases when main has a version without a release yet).
+name: auto merge
+on:
+  workflow_run:
+    workflows: [build, Build]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: merge when labelled and all builds passed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WF: ${{ github.event.workflow_run.path }}
+        run: |
+          pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')
+          [ -n "$pr" ] || { echo "no open pull request for $BRANCH"; exit 0; }
+          labels=$(gh api "repos/$REPO/issues/$pr/labels" --jq '.[].name')
+          echo "$labels" | grep -qx hold && { echo "#$pr: hold"; exit 0; }
+          echo "$labels" | grep -qxE 'automerge|mac' || { echo "#$pr: no automerge/mac label"; exit 0; }
+          head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+          [ "$head" = "$SHA" ] || { echo "#$pr has newer commits than this build"; exit 0; }
+          mac=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=50" --jq '[.jobs[] | select((.name | test("mac"; "i")) and .conclusion == "success")] | length')
+          [ "$mac" -gt 0 ] || { echo "#$pr: no Mac build passed in this run - not merged"; exit 0; }
+          gh pr merge "$pr" --repo "$REPO" --merge
+          echo "merged #$pr"
+          if gh api "repos/$REPO/contents/.github/workflows/auto-release.yml" >/dev/null 2>&1; then
+            gh workflow run auto-release.yml --repo "$REPO" --ref main || true
+          else
+            gh workflow run "$(basename "$WF")" --repo "$REPO" --ref main || true
+          fi
