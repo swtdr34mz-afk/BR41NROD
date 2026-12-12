@@ -1,0 +1,64 @@
+# Automatic release. Pull requests write their notes under '## Unreleased' (in CHANGES.md, or in RELEASE_NOTES.md
+# where the repo has that) and leave the version alone. After the merge into main this workflow raises the version
+# (patch; minor if a note carries [minor], major for [major] - the marker is removed), turns '## Unreleased' into the
+# new version's section under a fresh empty '## Unreleased', writes the number into VERSION (or project(... VERSION)
+# in CMakeLists.txt), commits that to main and starts build.yml on main, which sees a version without a release and
+# publishes it with the downloads and the Discord post (notes with <!-- no-announce --> get no post).
+# Started by: a push to main that changes the notes (a merge by hand), 'auto merge' after its merge, or by hand.
+name: auto release
+on:
+  push:
+    branches: [main]
+    paths: ['CHANGES.md', 'RELEASE_NOTES.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: "Unreleased -> a new version, then the build releases it"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for try in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 - <<'PY'
+          import re, pathlib
+          rn = pathlib.Path("RELEASE_NOTES.md")
+          ch = rn if rn.exists() and not pathlib.Path("CHANGES.md").exists() else pathlib.Path("CHANGES.md")
+          t = ch.read_text()
+          m = re.search(r"^## Unreleased[^\n]*\n(.*?)(?=^## |\Z)", t, re.M | re.S)
+          if not m: raise SystemExit
+          body = m.group(1)
+          if not [l for l in body.splitlines() if l.strip() and l.strip() != "<!-- no-announce -->"]: raise SystemExit
+          vf, cm = pathlib.Path("VERSION"), pathlib.Path("CMakeLists.txt")
+          pv = r"^(project\s*\(\s*\S+\s+VERSION\s+)([0-9.]+)"
+          cur = vf.read_text().strip() if vf.exists() else re.search(pv, cm.read_text(), re.M).group(2)
+          a, b, c = ([int(x) for x in cur.split(".")] + [0, 0, 0])[:3]
+          new = f"{a+1}.0.0" if "[major]" in body else f"{a}.{b+1}.0" if "[minor]" in body else f"{a}.{b}.{c+1}"
+          body = re.sub(r"[ \t]*\[(major|minor)\]", "", body).strip("\n")
+          head = f"## New in {new}" if ch.name == "RELEASE_NOTES.md" else f"## {new}"
+          ch.write_text(t[:m.start()] + f"## Unreleased\n\n{head}\n{body}\n\n" + t[m.end():])
+          if vf.exists(): vf.write_text(new + "\n")
+          else: cm.write_text(re.sub(pv, lambda x: x.group(1) + new, cm.read_text(), count=1, flags=re.M))
+          print("new version", new)
+          PY
+            git diff --quiet && { echo "nothing under Unreleased"; exit 0; }
+            git commit -qam "Release (auto)" && git push -q origin HEAD:main && break
+            echo "main moved on - again"; sleep 5
+          done
+          # a push made here does not start other workflows: start the build on main by hand
+          gh workflow run build.yml --ref main

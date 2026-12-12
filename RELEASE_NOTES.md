@@ -1,5 +1,7 @@
 **BR41NROD turns your laptop into the brain of your DAWless rig.** Free, offline, no account, no tracking.
 
+## Unreleased
+
 ## New in 1.2.1
 <!-- no-announce -->
 
