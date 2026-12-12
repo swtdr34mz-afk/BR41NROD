@@ -1,5 +1,10 @@
 **BR41NROD turns your laptop into the brain of your DAWless rig.** Free, offline, no account, no tracking.
 
+## New in 1.2.1
+<!-- no-announce -->
+
+- Mac: the installer now puts the VST3 into VST3/SWTDR34MZ, next to the other swtdr34mz plugins, and removes an older copy lying directly in VST3.
+
 ## New in 1.2.0
 
 - **Groove for the master clock:** shuffle on 8ths or 16ths (50–75 %), per song. The clock itself swings, so every device that follows BR41NROD's clock plays with the same shuffle, even drum machines without a swing setting. The arpeggiators swing along.

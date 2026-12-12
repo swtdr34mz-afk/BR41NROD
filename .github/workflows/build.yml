@@ -190,6 +190,7 @@ jobs:
         if: env.WEBHOOK != ''
         shell: bash
         run: |
+          awk '/^## New in/{n++} n==1' RELEASE_NOTES.md | grep -q 'no-announce' && { echo 'no-announce: no post'; exit 0; }
           NEW=$(awk '/^## New in/{on=1; next} /^## /{on=0} on' RELEASE_NOTES.md | sed '/^[[:space:]]*$/d')
           MSG=$(printf '**BR41NROD %s is out** – the free brain for your DAWless rig (Windows, macOS, Linux).\n\n%s\n\n**Download:** https://github.com/%s/releases/tag/v%s' \
                 "$VERSION" "$NEW" "$GITHUB_REPOSITORY" "$VERSION")
