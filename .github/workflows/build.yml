@@ -47,7 +47,7 @@ jobs:
           VERSION=$(grep -m1 -oE 'VERSION [0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | cut -d' ' -f2)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           RELEASE=false
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
             if [ -z "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then RELEASE=true; fi
           fi
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
