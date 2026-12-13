@@ -282,12 +282,10 @@ namespace swtd::br41nrod
 
     void MainComponent::paint (juce::Graphics& g)
     {
-        g.fillAll (background);
+        drawBackground (g, getLocalBounds().toFloat());
 
         // header strip with separated cells
-        g.setColour (chrome);
-        g.fillRect (headerArea);
-        g.setColour (border);
+        g.setColour (brand.withAlpha (0.35f));
         g.fillRect (headerArea.withTop (headerArea.getBottom() - 1));
         for (auto b : { songBox, clockBox, rigBox })
             g.fillRect (b.getX(), headerArea.getY() + 12, 1, headerArea.getHeight() - 24);
@@ -308,9 +306,19 @@ namespace swtd::br41nrod
         brand.removeFromLeft (12);
         auto topLine = brand.removeFromTop (brand.getHeight() / 2).withTrimmedTop (8);
         drawLabel (g, "SWTD AUDIO", topLine, juce::Justification::bottomLeft, swtd::colours::brand);
-        g.setColour (text);
-        g.setFont (fonts::ui (19.0f, true).withExtraKerningFactor (0.14f));
-        g.drawText ("BR41NROD", brand.withTrimmedBottom (6), juce::Justification::topLeft);
+        {
+            // the name in lit dots: BR (cyan) 41 (violet) NROD (cyan)
+            const float h = 18.0f, cw = 6.0f * h / 8.2f;
+            auto r = brand.withTrimmedBottom (6).toFloat();
+            const char* parts[] = { "BR", "41", "NROD" };
+            float x = r.getX();
+            for (int i = 0; i < 3; ++i)
+            {
+                const float w = cw * (float) juce::String (parts[i]).length();
+                swtd::glass::dotText (g, parts[i], { x, r.getY(), w, h }, h, i == 1 ? swtd::glass::VIOLET : swtd::glass::CYAN, juce::Justification::centredLeft);
+                x += w;
+            }
+        }
 
         // song
         {

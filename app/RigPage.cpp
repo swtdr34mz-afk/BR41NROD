@@ -497,7 +497,7 @@ namespace swtd::br41nrod
 
     void RigPage::paint (juce::Graphics& g)
     {
-        g.fillAll (background);
+        drawBackground (g, getLocalBounds().toFloat());
         drawPanel (g, setlistArea.toFloat());
         drawPanel (g, clockArea.toFloat());
         drawPanel (g, safetyArea.toFloat());

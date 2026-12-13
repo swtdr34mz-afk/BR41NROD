@@ -568,7 +568,7 @@ namespace swtd::br41nrod
 
     void ZonesPage::paint (juce::Graphics& g)
     {
-        g.fillAll (background);
+        drawBackground (g, getLocalBounds().toFloat());
         drawPanel (g, keyboardArea.toFloat());
         drawPanel (g, controlsArea.toFloat());
 

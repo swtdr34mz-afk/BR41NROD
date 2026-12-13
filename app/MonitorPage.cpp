@@ -331,7 +331,7 @@ namespace swtd::br41nrod
 
     void MonitorPage::paint (juce::Graphics& g)
     {
-        g.fillAll (background);
+        drawBackground (g, getLocalBounds().toFloat());
         const double now = nowMs();
 
         g.setColour (panel);
