@@ -72,6 +72,28 @@ namespace swtd
         g.strokePath (p, juce::PathStrokeType (1.2f));
     }
 
+    // A tool's name in lit dots: letters cyan, digits violet (BR41NROD, SYNC0P ...), left aligned in the box.
+    inline void drawName (juce::Graphics& g, const juce::String& name, juce::Rectangle<float> r, float h = 0.0f)
+    {
+        if (h <= 0.0f) h = juce::jmin (22.0f, r.getHeight() * 0.8f);
+        const float cw = 6.0f * h / 8.2f;
+        float x = r.getX();
+        int i = 0;
+        while (i < name.length())
+        {
+            const bool digit = juce::CharacterFunctions::isDigit (name[i]);
+            int j = i;
+            while (j < name.length() && juce::CharacterFunctions::isDigit (name[j]) == digit) ++j;
+            const auto part = name.substring (i, j);
+            const float w = cw * (float) part.length();
+            swtd::glass::dotText (g, part, { x, r.getY(), w, r.getHeight() }, h, digit ? swtd::glass::VIOLET : swtd::glass::CYAN,
+                                  juce::Justification::centredLeft);
+            x += w;
+            i = j;
+        }
+    }
+    inline void drawName (juce::Graphics& g, const juce::String& name, juce::Rectangle<int> r, float h = 0.0f) { drawName (g, name, r.toFloat(), h); }
+
     // The window's ground: the glass gradient.
     inline void drawBackground (juce::Graphics& g, juce::Rectangle<float> r) { swtd::glass::background (g, r); }
 
