@@ -1,9 +1,11 @@
 **BR41NROD turns your laptop into the brain of your DAWless rig.** Free, offline, no account, no tracking.
 
 ## Unreleased
+
+## New in 1.3.0
 <!-- no-announce -->
 
-- **New look:** dark glass panels with glowing edges and lit dot-matrix headings, the same style as the other SWTD AUDIO tools. [minor]
+- **New look:** dark glass panels with glowing edges and lit dot-matrix headings, the same style as the other SWTD AUDIO tools.
 
 ## New in 1.2.1
 <!-- no-announce -->
