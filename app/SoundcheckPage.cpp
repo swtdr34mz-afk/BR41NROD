@@ -231,7 +231,7 @@ namespace swtd::br41nrod
 
     void SoundcheckPage::paint (juce::Graphics& g)
     {
-        g.fillAll (background);
+        drawBackground (g, getLocalBounds().toFloat());
 
         // intro
         auto t = introArea;
