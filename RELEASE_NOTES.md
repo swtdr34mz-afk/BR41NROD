@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: a small Ko-fi button in front of REC. <!-- no-announce -->
+
 ## New in 1.3.0
 <!-- no-announce -->
 

@@ -5,6 +5,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "AppCore.h"
+#include "SwtdKofi.h"   /* (a copy of swtd-common's) */
 #include "MonitorPage.h"
 #include "RigPage.h"
 #include "SoundcheckPage.h"
@@ -45,6 +46,7 @@ namespace swtd::br41nrod
         juce::TooltipWindow tooltips { this, 600 };
 
         Tab tab = Tab::rig;
+        swtd::KofiButton kofi;
         juce::TextButton menuButton { TR ("Menu") }, stageButton { TR ("STAGE MODE") }, panicButton { TR ("PANIC") }, recButton { "REC" };
         void updateRecButton();
         juce::String notice;
