@@ -37,7 +37,7 @@ namespace swtd::br41nrod
         recButton.getProperties().set ("caps", true);
         recButton.onClick = [this] { core.setRecording (! core.recorder.isEnabled()); updateRecButton(); };
         updateRecButton();
-        for (auto* b : { &menuButton, &stageButton, &panicButton, &recButton }) addAndMakeVisible (b);
+        for (auto* b : std::initializer_list<juce::Component*> { &menuButton, &stageButton, &panicButton, &recButton, &kofi }) addAndMakeVisible (b);
 
         keepKeysForApp (*this);
         tab = (Tab) juce::jlimit (0, numTabs - 1, settings.getIntValue ("tab", 0));
@@ -264,9 +264,11 @@ namespace swtd::br41nrod
         menuButton.setBounds (h.removeFromRight (70));
         h.removeFromRight (8);
         recButton.setBounds (h.removeFromRight (70));
+        h.removeFromRight (8);
+        kofi.setBounds (h.removeFromRight (26).withSizeKeepingCentre (26, 26));   // Ko-fi: in front of REC
 
         // header boxes
-        auto boxes = headerArea.withTrimmedLeft (260).withTrimmedRight (408);
+        auto boxes = headerArea.withTrimmedLeft (260).withTrimmedRight (442);
         songBox = boxes.removeFromLeft (juce::jlimit (120, 260, boxes.getWidth() - 340));
         clockBox = boxes.removeFromLeft (190);
         rigBox = boxes.removeFromLeft (150);
