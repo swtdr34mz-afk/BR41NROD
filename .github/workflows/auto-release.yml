@@ -1,6 +1,6 @@
 # Automatic release. Pull requests write their notes under '## Unreleased' (in CHANGES.md, or in RELEASE_NOTES.md
 # where the repo has that) and leave the version alone. After the merge into main this workflow raises the version
-# (patch; minor if a note carries [minor], major for [major] - the marker is removed), turns '## Unreleased' into the
+# (two numbers: 1.1, 1.2 ...; 2.0 for [major] - the marker is removed), turns '## Unreleased' into the
 # new version's section under a fresh empty '## Unreleased', writes the number into VERSION (or project(... VERSION)
 # in CMakeLists.txt), commits that to main and starts build.yml on main, which sees a version without a release and
 # publishes it with the downloads and the Discord post (notes with <!-- no-announce --> get no post).
@@ -47,8 +47,13 @@ jobs:
           vf, cm = pathlib.Path("VERSION"), pathlib.Path("CMakeLists.txt")
           pv = r"^(project\s*\(\s*\S+\s+VERSION\s+)([0-9.]+)"
           cur = vf.read_text().strip() if vf.exists() else re.search(pv, cm.read_text(), re.M).group(2)
-          a, b, c = ([int(x) for x in cur.split(".")] + [0, 0, 0])[:3]
-          new = f"{a+1}.0.0" if "[major]" in body else f"{a}.{b+1}.0" if "[minor]" in body else f"{a}.{b}.{c+1}"
+          if cur in ("0.0.0", "0.0", "0"):
+              # the placeholder of a new repo is never a release: the first one is 1.0 ([major]) or 0.1
+              new = "1.0" if "[major]" in body else "0.1"
+          else:
+              # two numbers since 17.12.2026: 1.0.26 -> 1.1 -> 1.2 ...; [major] -> 2.0 ([minor] counts like any note)
+              a, b = ([int(x) for x in cur.split(".")] + [0, 0])[:2]
+              new = f"{a+1}.0" if "[major]" in body else f"{a}.{b+1}"
           body = re.sub(r"[ \t]*\[(major|minor)\]", "", body).strip("\n")
           head = f"## New in {new}" if ch.name == "RELEASE_NOTES.md" else f"## {new}"
           ch.write_text(t[:m.start()] + f"## Unreleased\n\n{head}\n{body}\n\n" + t[m.end():])
