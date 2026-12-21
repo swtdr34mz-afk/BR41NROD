@@ -40,7 +40,8 @@ jobs:
           gh pr merge "$pr" --repo "$REPO" --merge
           echo "merged #$pr"
           if gh api "repos/$REPO/contents/.github/workflows/auto-release.yml" >/dev/null 2>&1; then
-            gh workflow run auto-release.yml --repo "$REPO" --ref main || true
+            # the release start can fail on a hiccup of the GitHub API (21.12.2026): try it a few times
+            ok=; for t in 1 2 3 4; do gh workflow run auto-release.yml --repo "$REPO" --ref main || true && { ok=1; break; }; echo "dispatch of the release failed, try $t"; sleep 15; done; [ -n "$ok" ]
           else
             gh workflow run "$(basename "$WF")" --repo "$REPO" --ref main || true
           fi
