@@ -41,7 +41,8 @@ jobs:
           ch = rn if rn.exists() and not pathlib.Path("CHANGES.md").exists() else pathlib.Path("CHANGES.md")
           t = ch.read_text()
           m = re.search(r"^## Unreleased[^\n]*\n(.*?)(?=^## |\Z)", t, re.M | re.S)
-          if not m: raise SystemExit
+          # (a broken heading must not pass for "nothing to release": red, so somebody sees it)
+          if not m: raise SystemExit(f"{ch.name} has no line '## Unreleased': nothing can be released")
           body = m.group(1)
           if not [l for l in body.splitlines() if l.strip() and l.strip() != "<!-- no-announce -->"]: raise SystemExit
           vf, cm = pathlib.Path("VERSION"), pathlib.Path("CMakeLists.txt")
