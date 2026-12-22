@@ -53,7 +53,7 @@ jobs:
           else:
               # two numbers since 17.12.2026: 1.0.26 -> 1.1 -> 1.2 ...; [major] -> 2.0 ([minor] counts like any note)
               a, b = ([int(x) for x in cur.split(".")] + [0, 0])[:2]
-              new = f"{a+1}.0" if "[major]" in body else f"{a}.{b+1}"
+              new = f"{a+1}.0" if "[major]" in body or b + 1 >= 10 else f"{a}.{b+1}"
           body = re.sub(r"[ \t]*\[(major|minor)\]", "", body).strip("\n")
           head = f"## New in {new}" if ch.name == "RELEASE_NOTES.md" else f"## {new}"
           ch.write_text(t[:m.start()] + f"## Unreleased\n\n{head}\n{body}\n\n" + t[m.end():])
