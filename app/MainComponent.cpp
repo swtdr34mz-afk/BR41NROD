@@ -146,7 +146,7 @@ namespace swtd::br41nrod
         m.addSeparator();
         m.addSectionHeader (TR ("Help & community"));
         m.addItem (TR ("Keyboard: Space / Right = next song, Left = previous, Return = start/stop, T = tap"), false, false, nullptr);
-        m.addItem (TR ("Bugs & ideas: Discord"), [] { juce::URL ("https://discord.gg/38wPnGZb7").launchInDefaultBrowser(); });
+        m.addItem (TR ("Bugs & ideas: Discord"), [] { juce::URL ("https://discord.gg/QEp8KqBcdG").launchInDefaultBrowser(); });
         m.addItem (TR ("Support BR41NROD on Ko-fi ♥"), [] { juce::URL ("https://ko-fi.com/swtdr34mz").launchInDefaultBrowser(); });
         m.addItem (TR ("Updates & manual"), [] { juce::URL ("https://github.com/swtdr34mz-afk/BR41NROD/releases").launchInDefaultBrowser(); });
         m.addItem (TRF ("About BR41NROD {0} · SWTD AUDIO · free, no tracking", JUCE_APPLICATION_VERSION_STRING), false, false, nullptr);
