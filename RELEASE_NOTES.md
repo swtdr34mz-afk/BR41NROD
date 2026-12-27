@@ -47,4 +47,4 @@ Phone remote, soundcheck assistant, show recorder, one-finger chords and a clock
 - **Linux:** unpack and run `BR41NROD/BR41NROD`.
 - **Phone remote:** the first time you turn it on, your firewall asks. Allow it for private networks.
 
-Bugs and ideas: [Discord](https://discord.gg/38wPnGZb7) · Support: [Ko-fi](https://ko-fi.com/swtdr34mz)
+Bugs and ideas: [Discord](https://discord.gg/QEp8KqBcdG) · Support: [Ko-fi](https://ko-fi.com/swtdr34mz)
